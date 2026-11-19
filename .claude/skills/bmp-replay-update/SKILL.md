@@ -180,7 +180,22 @@ Cocktail Deck's mixed effects, Gradient Deck.
    Tests built on a real match take that match's patch by id (`PATCHES.find(...)`), never
    `PATCHES[0]`, which moves to the new version. Anything cached per ruleset is keyed by the
    ruleset object: the ids (`expanded`, `smallworld`) repeat across patches.
-5. **Measure** every fixture and a few new matches on the new version; nothing that was
+5. **Art for every new key.** Run `npx vitest run src/components/seed-reader/art-keys.test.ts`:
+   it fails with the list of keys the pools or a ruleset's `added` can show that have no art
+   (the page then shows the bare key, like "mp_reserved parking"). For each one, read the
+   card's file in the mod:
+   - It has an `atlas` and its own text in `localization/en-us.lua`: `npm run import-game`
+     imports it (sprites into `public/game/`, data into `src/data/game.generated.json`). It
+     reads the mod in `%APPDATA%/Balatro/Mods/BalatroMultiplayer` (or `BMP_MOD_DIR`), and
+     only the old single mod's layout (`Multiplayer.json`, 0.5.x): for a 1.0.x card it has to
+     be taught `MultiplayerPvP.json` first, and the diff of `game.generated.json` checked,
+     since every mod card it holds is re-read. Ask the user before re-importing.
+   - It has no `atlas` (so the game draws the vanilla sheet at its `pos`): add it to
+     `ART_ALIASES` in `src/components/seed-reader/art-keys.ts` with the vanilla card at that
+     position as `from`, plus its own `name` and `text` if it has them (the Ward Tag), else
+     the vanilla card's are what the game shows too (Reserved Parking, whose `loc_vars`
+     returns the vanilla key).
+6. **Measure** every fixture and a few new matches on the new version; nothing that was
    `ok` should turn into a `MISS`.
 
 ## Files

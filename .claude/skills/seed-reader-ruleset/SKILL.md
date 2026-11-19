@@ -79,8 +79,9 @@ Clone (shallow is fine) into a scratch folder, never into the repo:
    (the first is the page's default). If the ruleset has a card type the reader doesn't know
    yet (new consumable sets, editions, seals), extend `buildPools` in `reader.ts`.
 6. **Art.** `src/components/seed-reader/index.tsx` sends the art for every key in the pools and
-   the rulesets' `added` lists. Check each added key exists in `src/data/game.generated.json`
-   (`npm run import-game` imports the mod's cards).
+   the rulesets' `added` lists (`wantedKeys` in `art-keys.ts`). `art-keys.test.ts` fails with
+   every key that has none; the `bmp-replay-update` skill ("Art for every new key") says how
+   to import it or alias it to the vanilla sprite it uses.
 7. **Tests** in `reader.test.ts`: pool lengths and the tail of each changed pool (as the
    Expanded tests do), that bans never come up, that added cards do.
 8. **Write it down** in `src/lib/seed/NOTES.md`: what you derived and from where, and anything
