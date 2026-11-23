@@ -780,6 +780,44 @@ export function packConsumableQueue(
 }
 
 /**
+ * Where The Soul and Black Hole come in the pack queue of `set` (1-based card numbers, first
+ * `max` of each, looking `limit` cards ahead). They roll on "soul_<set>0" alone, so this only
+ * runs that stream: the same places packConsumableQueue gives them, without drawing the rest.
+ */
+export function packSpecialPositions(
+  settings: ReaderSettings,
+  set: ConsumableSet,
+  limit = 5000,
+  max = 3,
+): { soul: number[]; blackHole: number[] } {
+  const game = new Game(settings);
+  const soulKey = `soul_${set}0`;
+  const out = { soul: [] as number[], blackHole: [] as number[] };
+  if (bannedKeys(settings).has("c_soul")) return out;
+  const rollSoul =
+    (set === "Tarot" || set === "Spectral") && !game.owned.has("c_soul");
+  const rollHole =
+    (set === "Planet" || set === "Spectral") && !game.owned.has("c_black_hole");
+  if (!rollSoul && !rollHole) return out;
+  for (let i = 1; i <= limit; i++) {
+    const soul = rollSoul && game.rng.random(soulKey) > 0.997;
+    const hole = rollHole && game.rng.random(soulKey) > 0.997;
+    // Black Hole wins when both hit.
+    if (hole) out.blackHole.push(i);
+    else if (soul) out.soul.push(i);
+    if (
+      (!rollSoul || out.soul.length >= max) &&
+      (!rollHole || out.blackHole.length >= max)
+    )
+      break;
+  }
+  return {
+    soul: out.soul.slice(0, max),
+    blackHole: out.blackHole.slice(0, max),
+  };
+}
+
+/**
  * Judgement's rarity on Black Stake and up (api/the_order/card_creation.lua): its own
  * "order_jud_rarity" roll. Below Black Stake Judgement rolls rarity from the shared rarity0
  * stream like every other joker.

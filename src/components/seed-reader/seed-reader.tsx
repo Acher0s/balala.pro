@@ -21,6 +21,7 @@ import {
   PACK_SIZES,
   packConsumableQueue,
   packQueue,
+  packSpecialPositions,
   type Rarity,
   type ReaderSettings,
   type ShopItem,
@@ -916,8 +917,21 @@ function ConsumableTab({
   const pack = { Tarot: "Arcana", Planet: "Celestial", Spectral: "Spectral" }[
     set
   ];
+  // A Soul / Black Hole place clicked: the list grows to it, and it's ringed and scrolled to.
+  const [jump, setJump] = useState<number>();
+  const root = useRef<HTMLDivElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: forget the place for another queue
+  useEffect(() => setJump(undefined), [settings, set]);
+  useEffect(() => {
+    if (jump === undefined || list.length < jump) return;
+    root.current?.querySelector(`[data-index="${jump}"]`)?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [jump, list.length]);
   return (
-    <div className="flex flex-col gap-4">
+    <div ref={root} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
         <Toggle
           value={where}
@@ -953,6 +967,16 @@ function ConsumableTab({
         {set === "Spectral" &&
           " On Ghost Deck, Hex is skipped while you hold the one it starts with."}
       </Note>
+      {where === "pack" && (
+        <SpecialCards
+          settings={settings}
+          set={set}
+          onShow={(n) => {
+            setCount((c) => Math.max(c, Math.ceil(n / STEP) * STEP));
+            setJump(n);
+          }}
+        />
+      )}
       <CardList onMore={() => setCount((c) => c + STEP)} blockable>
         {list.map((key, i) => (
           <ItemCard
@@ -961,10 +985,59 @@ function ConsumableTab({
             itemKey={key}
             index={i + 1}
             note={note(i + 1)}
+            highlight={where === "pack" && jump === i + 1}
             onBlock={block && (() => block(key, i + 1))}
           />
         ))}
       </CardList>
+    </div>
+  );
+}
+
+/**
+ * Where The Soul and Black Hole come in a pack queue. At 0.3% a card they're usually hundreds
+ * of cards down, past what's listed, so each place can be clicked to list up to it.
+ */
+function SpecialCards({
+  settings,
+  set,
+  onShow,
+}: {
+  settings: ReaderSettings;
+  set: "Tarot" | "Planet" | "Spectral";
+  onShow: (n: number) => void;
+}) {
+  const at = useMemo(
+    () => packSpecialPositions(settings, set),
+    [settings, set],
+  );
+  const rows: [string, number[]][] = [];
+  if (set !== "Planet") rows.push(["The Soul", at.soul]);
+  if (set !== "Tarot") rows.push(["Black Hole", at.blackHole]);
+  return (
+    <div className="flex flex-col gap-1 text-sm">
+      {rows.map(([name, places]) => (
+        <p key={name} className="flex flex-wrap items-center gap-1.5">
+          <span className="font-medium">{name}:</span>
+          {places.length === 0 ? (
+            <span className="text-fd-muted-foreground">
+              not in the next 5000 cards
+            </span>
+          ) : (
+            places.map((n, i) => (
+              <button
+                key={n}
+                type="button"
+                onClick={() => onShow(n)}
+                className="rounded-md border px-1.5 py-0.5 text-xs hover:bg-fd-accent"
+                title="List the queue up to this card"
+              >
+                {i === 0 ? `card #${n}` : `#${n}`}
+              </button>
+            ))
+          )}
+        </p>
+      ))}
     </div>
   );
 }

@@ -12,6 +12,7 @@ import {
   normalizeSeed,
   packConsumableQueue,
   packQueue,
+  packSpecialPositions,
   type ReaderSettings,
   rawJokerQueue,
   shopConsumableQueue,
@@ -162,6 +163,18 @@ describe("queues", () => {
     );
     const special = cards.filter((c) => c === "c_soul" || c === "c_black_hole");
     expect(special.length).toBeLessThan(cards.length * 0.02);
+  });
+
+  it("find The Soul and Black Hole where the pack queue puts them", () => {
+    for (const s of SEEDS)
+      for (const set of ["Tarot", "Planet", "Spectral"] as const) {
+        const at = packSpecialPositions(settings(s), set, 1500, 50);
+        const cards = packConsumableQueue(settings(s), set, 1500);
+        const where = (key: string) =>
+          cards.flatMap((c, i) => (c === key ? [i + 1] : []));
+        expect(at.soul).toEqual(where("c_soul"));
+        expect(at.blackHole).toEqual(where("c_black_hole"));
+      }
   });
 });
 

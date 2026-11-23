@@ -194,6 +194,7 @@ export function ItemCard({
   const small = item.w < 100;
   return (
     <span
+      data-index={index}
       className={`group relative flex w-[71px] flex-col items-center gap-1 rounded-md ${dim ? "opacity-40" : ""} ${highlight ? "outline outline-2 outline-offset-2 outline-fd-primary" : ""}`}
       style={
         ring && {
