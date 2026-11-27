@@ -45,7 +45,11 @@ function replayMatch(logs: MatchPlayerLog[]): LateLog[] {
   const reports = findBlocksMatch(ready);
   return ready.map((l, i) => ({
     name: l.name,
-    steps: replaySteps(l.events, l.settings, reports[i]?.avatars ?? []),
+    steps: replaySteps(
+      l.events,
+      reports[i]?.settings ?? l.settings,
+      reports[i]?.avatars ?? [],
+    ),
   }));
 }
 

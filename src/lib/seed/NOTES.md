@@ -6,6 +6,28 @@ applies what Steamodded 26.1002.0, MultiplayerAPI (The Order: `api/the_order/`,
 `lovely/TheOrder.toml`, `lovely/pool_gating.toml`) and MultiplayerPvP 1.0.5 (the Balanced
 ruleset) change. 1.0.6 is a patch of its own; see "1.0.6" below.
 
+## 1.0.7 and 1.0.8
+
+One patch (`pvp-1.0.8`, `versions` 1.0.7 and 1.0.8) with 1.0.6's pools: the diff of both repos
+v1.0.6..v1.0.8 (Steamodded still 26.1002.0) changes nothing in `api/the_order/`, the layers'
+cards or bans, the game mode, or the lovely patches the reader follows. Not checked against a
+1.0.7 or 1.0.8 match yet.
+
+- Seeds: the server now picks match seeds, and they're longer than the game's 8 letters
+  (MPAPI 960e373 sizes the end screen for 16). pseudohash takes any length, so only the page's
+  input changed (16 letters and digits). Lobbies can set a seed (still 8, the text box) or give
+  each player their own (`different_seeds`, in `lobby_info.options`); the replay reads each
+  log's own `run_info` seed either way.
+- Small World: the legacy option is gone (the voucher count always starts at 2) and the
+  private-lobby option Smallerworld culls the survivors a second time, shuffled on
+  "<pool>_mp_smallworld2", before the upgrade and Cavendish bans (`ReaderSettings.smallerWorld`,
+  a checkbox on the page). The log doesn't record it, so `findBlocksMatch` replays a 1.0.7+
+  Small World match both ways and keeps Smallerworld when it gives fewer misses over both logs.
+- Joker tokens (`play`, `joker_hit`) carry the stickers after the edition:
+  `key|edition|eternal|perishable|rental|pinned`, each part only when it applies. The replay
+  takes the edition from the parts that are editions.
+- New opcodes `final_jokers` and `final_vouchers` (end of run, for the site's viewer): not read.
+
 ## 1.0.6
 
 Read from the diff of BalatroMultiplayerPvP and BalatroMultiplayerAPI v1.0.5..v1.0.6 (both
@@ -326,7 +348,7 @@ but aren't reported. Vouchers: a roll that lands on a pair the player owns.
   enhanced (not picked, bought, skipped in a pack, or used on) counts from the last such card's
   use, or from the start, for the enhancement-gated jokers. Seen in IUY9B53E: an Incantation's
   Steel Card put Steel Joker in the pool long before the card was drawn.
-- Only logs from Multiplayer PvP 1.0.5 and 1.0.6 are read. Older logs (1.0.3, 1.0.4) have no blind key
+- Only logs from Multiplayer PvP 1.0.5 to 1.0.8 are read. Older logs (1.0.3, 1.0.4) have no blind key
   on `select_blind`, no joker list on `play`, and open packs through `use`.
 - The log numbers the mod's stakes after Gold (Planet 9, Spectral 10, Spectral+ 11). For the
   stickers, Planet is the reader's Orange (7), Spectral its Gold (8), Spectral+ its 9.

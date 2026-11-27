@@ -89,6 +89,11 @@ export interface ReaderSettings {
    * it Gros Michel isn't.
    */
   grosMichelExtinct?: boolean;
+  /**
+   * Small World's "Smallerworld" lobby option (1.0.7+, private lobbies): the cull runs a
+   * second time on what the first left. The log doesn't record it.
+   */
+  smallerWorld?: boolean;
   /** Internal: both pool-flag jokers open (for reporting what a lock passed by). */
   poolFlagsOpen?: boolean;
   /**
@@ -245,7 +250,7 @@ const smallWorldCache = new WeakMap<object, Map<string, Set<string>>>();
  */
 export function smallWorldBans(settings: ReaderSettings): Set<string> {
   const seed = normalizeSeed(settings.seed);
-  const id = `${seed}|${settings.gameMode.id}`;
+  const id = `${seed}|${settings.gameMode.id}|${settings.smallerWorld ? 2 : 1}`;
   let cache = smallWorldCache.get(settings.ruleset);
   if (!cache) {
     cache = new Map();
@@ -258,19 +263,25 @@ export function smallWorldBans(settings: ReaderSettings): Set<string> {
   const rng = new SeedRng(seed);
   const lua = new LuaRandom();
   const out = new Set<string>();
-  for (const [name, all] of Object.entries(tables)) {
-    // table.sort compares strings byte by byte; the keys are ASCII.
-    const list = all.filter((k) => !pre.has(k)).sort();
-    // pseudoshuffle: math.randomseed(seed), then swap each i (from the end) with math.random(i).
-    lua.seed(rng.pseudoseed(`${name}_mp_smallworld`));
-    for (let i = list.length; i >= 2; i--) {
-      const j = lua.randint(1, i);
-      [list[i - 1], list[j - 1]] = [list[j - 1], list[i - 1]];
+  // Smallerworld (1.0.7+) culls the survivors again, shuffled on "<pool>_mp_smallworld2".
+  for (let pass = 1; pass <= (settings.smallerWorld ? 2 : 1); pass++) {
+    const cut: string[] = [];
+    for (const [name, all] of Object.entries(tables)) {
+      // table.sort compares strings byte by byte; the keys are ASCII.
+      const list = all.filter((k) => !pre.has(k) && !out.has(k)).sort();
+      // pseudoshuffle: math.randomseed(seed), then swap each i (from the end) with math.random(i).
+      lua.seed(rng.pseudoseed(`${name}_mp_smallworld${pass > 1 ? pass : ""}`));
+      for (let i = list.length; i >= 2; i--) {
+        const j = lua.randint(1, i);
+        [list[i - 1], list[j - 1]] = [list[j - 1], list[i - 1]];
+      }
+      const threshold = Math.floor(0.5 + list.length * 0.75);
+      // Vouchers start the count at 2 (unless 1.0.5/1.0.6's legacy_smallworld), so one fewer
+      // is banned.
+      const n = name === "Voucher" ? threshold - 1 : threshold;
+      cut.push(...list.slice(0, Math.max(0, n)));
     }
-    const threshold = Math.floor(0.5 + list.length * 0.75);
-    // Vouchers start the count at 2 (unless legacy_smallworld), so one fewer is banned.
-    const n = name === "Voucher" ? threshold - 1 : threshold;
-    for (const k of list.slice(0, Math.max(0, n))) out.add(k);
+    for (const k of cut) out.add(k);
   }
   for (const v of vouchers)
     if (v.requires.length > 0 && out.has(v.requires[0])) out.add(v.key);

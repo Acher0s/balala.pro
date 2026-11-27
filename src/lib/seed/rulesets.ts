@@ -110,6 +110,10 @@ export interface GameModeDef {
 
 export interface PatchDef {
   id: string;
+  /** Mod versions read with this patch, when more than its id's ("1.0.7" for pvp-1.0.8). */
+  versions?: string[];
+  /** Small World has the Smallerworld lobby option (1.0.7+). */
+  smallerWorld?: boolean;
   /** Shown in the page's picker. */
   label: string;
   rulesets: RulesetDef[];
@@ -295,6 +299,19 @@ const BALANCED_106: RulesetDef = {
 
 /** Mod versions the reader knows. The first is the current one. */
 export const PATCHES: PatchDef[] = [
+  {
+    // 1.0.7 and 1.0.8 change nothing the pools or the queues read (BalatroMultiplayerPvP
+    // v1.0.6..v1.0.8): the server now picks match seeds, longer than the game's 8 letters (up
+    // to 16), lobbies can give each player their own seed, Small World drops the legacy
+    // option and gains Smallerworld (the cull twice), and the log's joker tokens carry
+    // stickers. Draft, Cocktail and timer changes don't touch the rolls.
+    id: "pvp-1.0.8",
+    versions: ["1.0.7", "1.0.8"],
+    label: "Multiplayer PvP 1.0.7–1.0.8",
+    rulesets: [EXPANDED_106, SMALL_WORLD_106, BALANCED_106],
+    gameMode: ATTRITION,
+    smallerWorld: true,
+  },
   {
     id: "pvp-1.0.6",
     label: "Multiplayer PvP 1.0.6",

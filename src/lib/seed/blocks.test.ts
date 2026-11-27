@@ -413,3 +413,41 @@ describe("matchSettings on 1.0.6", () => {
     );
   });
 });
+
+describe("1.0.7–1.0.8 logs", () => {
+  const withVersion = (version: string) =>
+    (bgmjz5ac.events as LogEvent[]).map((e): LogEvent => {
+      if (e[1] !== "lobby_info") return e;
+      const info = e[2] as { options: Record<string, unknown> };
+      return [
+        e[0],
+        e[1],
+        { ...info, options: { ...info.options, mod_version: version } },
+      ];
+    });
+
+  it("reads 1.0.7 and 1.0.8 logs with the 1.0.8 patch", () => {
+    const v108 = PATCHES.find((p) => p.id === "pvp-1.0.8");
+    for (const version of ["1.0.7", "1.0.8"]) {
+      const read = matchSettings(withVersion(version));
+      if (!read.ok) throw new Error(read.error);
+      expect(v108?.rulesets).toContain(read.settings.ruleset);
+    }
+  });
+
+  it("takes a joker's edition from a token that carries stickers", () => {
+    const ev = bgmjz5ac.events as LogEvent[];
+    const read = matchSettings(ev);
+    if (!read.ok) throw new Error(read.error);
+    // 1.0.7 tokens: "key|edition|eternal|perishable|rental|pinned", any of them left out.
+    const stickered = ev.map((e): LogEvent => {
+      if (e[1] !== "play") return e;
+      const a = e[2] as unknown[];
+      const tokens = (a[2] as string[]).map((t) => `${t}|eternal`);
+      return [e[0], e[1], [a[0], a[1], tokens, ...a.slice(3)]];
+    });
+    const plain = findBlocks(ev, read.settings);
+    const withStickers = findBlocks(stickered, read.settings);
+    expect(withStickers.agreement).toEqual(plain.agreement);
+  });
+});

@@ -156,7 +156,9 @@ export function matchSettings(events: readonly LogEvent[]): MatchSettings {
   // The patch the match was played on. Logs from before 1.0.5 have no blind keys and no joker
   // list on each hand, and the reader has no pools for those versions.
   const version = lobby.options?.mod_version;
-  const patch = PATCHES.find((p) => p.id === `pvp-${version}`);
+  const patch = PATCHES.find(
+    (p) => p.id === `pvp-${version}` || p.versions?.includes(version ?? ""),
+  );
   if (!patch)
     return {
       ok: false,
@@ -187,6 +189,10 @@ export function matchSettings(events: readonly LogEvent[]): MatchSettings {
       pincherUnlocked: false,
       enhancements: [],
       softlocked: SOFTLOCKS.map((s) => s.planet),
+      // Not in the log: findBlocksMatch tries it (false = the patch has the option).
+      ...(patch.smallerWorld && ruleset.smallWorld
+        ? { smallerWorld: false }
+        : {}),
     },
   };
 }
@@ -345,6 +351,9 @@ function acting(keys: readonly string[]): string[] {
   };
   return keys.flatMap((_, i) => at(i, 0) ?? []);
 }
+
+/** A joker token's edition part (the other parts are stickers). */
+const EDITIONS = new Set(["foil", "holo", "polychrome", "negative"]);
 
 /** The planet each hand levels, for a Blue Seal's planet. */
 const PLANET_OF: Record<string, string> = {
@@ -1854,8 +1863,9 @@ export function findBlocks(
         lastPlayed = new Set(handRefs.flatMap((t) => (t?.card ? [t.id] : [])));
         const hand = handRefs.flatMap((t) => (t?.card ? [t.card] : []));
         const tokens = ((a[2] as string[]) ?? []).map((t) => {
-          const [key, edition] = t.split("|");
-          return { key, edition };
+          // "j_key|edition", and from 1.0.7 its stickers too ("j_joker|eternal|rental").
+          const [key, ...mods] = t.split("|");
+          return { key, edition: mods.find((m) => EDITIONS.has(m)) };
         });
         // The jokers made since the last hand should be here.
         for (const key of expectedNew) {
@@ -2204,8 +2214,23 @@ export function findBlocksAuto(
  * wins, and on a tie it beats the logs' separate guesses (one pair explains both).
  */
 export function findBlocksMatch(
-  logs: readonly { events: readonly LogEvent[]; settings: ReaderSettings }[],
+  given: readonly { events: readonly LogEvent[]; settings: ReaderSettings }[],
 ): BlockReport[] {
+  // Smallerworld (a lobby option the log doesn't record) is kept when it replays the match
+  // with fewer misses. It's the lobby's, so it's both logs or neither.
+  let logs = given;
+  if (given.some((l) => l.settings.smallerWorld === false)) {
+    const twice = given.map((l) => ({
+      ...l,
+      settings:
+        l.settings.smallerWorld === false
+          ? { ...l.settings, smallerWorld: true }
+          : l.settings,
+    }));
+    const count = (ls: typeof given) =>
+      ls.reduce((n, l) => n + misses(findBlocks(l.events, l.settings)), 0);
+    if (count(twice) < count(given)) logs = twice;
+  }
   const first = logs.map((l) => findBlocksAuto(l.events, l.settings));
   const found = [
     ...new Set(first.flatMap((r) => r.avatars.map((a) => a.key))),

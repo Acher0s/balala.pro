@@ -104,6 +104,7 @@ Recorded by MultiplayerAPI `api/replay/` (`opcodes.lua`, `generic_codes.lua`, `c
 | `reorder` | area, …, moves | first sightings of made cards |
 | `discard`, `play` | positions, card refs (+ joker tokens `key\|edition` on `play`) | Purple Seals, hand shapes, joker snapshot |
 | `money_delta` | the amount (every `ease_dollars`) | money, for Vagabond |
+| `final_jokers`, `final_vouchers` (1.0.7) | end-of-run tokens | not read |
 | `joker_hit` (1.0.6) | source (`wraith`, `judgement`, `soul`, `riffraff`, `ankh`, `invisible`), created joker tokens, destroyed | checks the jokers made for it right away |
 
 Logs before 1.0.5 differ (no blind key, no joker tokens on `play`, packs opened via `use`) and
@@ -161,7 +162,9 @@ Cocktail Deck's mixed effects, Gradient Deck.
 ## Updating for a new BMP version
 
 1. **Versions.** `lobby_info.options` has `mod_version`, `smods_version`, `mod_hash` (the mod
-   list). Compare with the `PatchDef`s in `rulesets.ts`.
+   list). Compare with the `PatchDef`s in `rulesets.ts`. A version that changes nothing the
+   reader reads goes into an existing patch's `versions` instead of a new patch (1.0.7 and
+   1.0.8 share `pvp-1.0.8`).
 2. **Sources.** Clone into a scratch folder at the new tags: BalatroMultiplayerPvP,
    BalatroMultiplayerAPI, Steamodded (the manifest's version). Vanilla + patches: the Lovely
    dump in `%APPDATA%/Balatro/Mods/lovely/dump` (check which mod versions produced it).
@@ -174,6 +177,11 @@ Cocktail Deck's mixed effects, Gradient Deck.
      `pseudorandom`), `layers/` and `rulesets/` (bans, reworks, pool gates like Penny
      Pincher's `pincher_unlock`).
    - Steamodded `src/utils.lua` (`pseudorandom_probability`, `poll_rarity`), `lovely/tag.toml`.
+   - Seeds: where the run's seed comes from (`networking/action_handlers.lua`,
+     `lobby_start_run`) and how long it can be; the page's `cleanSeed` caps the input.
+   - Lobby options that change the rolls but aren't in `lobby_info.options` (Smallerworld):
+     add a `ReaderSettings` field, a control on the page, and have `findBlocksMatch` try it.
+   - The joker token format (`RLOG.joker_token` in `api/replay/recorder.lua`).
 4. **Change behind a patch.** Data changes go in a new `PatchDef`. Logic that changes between
    versions becomes a field the code branches on; old matches must keep replaying the same.
    `matchSettings` picks the patch whose id is `pvp-<mod_version>` and refuses any other.

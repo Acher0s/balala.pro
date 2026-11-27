@@ -665,8 +665,7 @@ describe("1.0.6", () => {
     stake: 1,
   });
 
-  it("is the current patch, with the same rulesets", () => {
-    expect(PATCHES[0].id).toBe("pvp-1.0.6");
+  it("has the same rulesets", () => {
     expect([exp6.id, sw6.id, bal6.id]).toEqual([
       "expanded",
       "smallworld",
@@ -707,5 +706,42 @@ describe("1.0.6", () => {
     const now = smallWorldBans(at("UXYM3NVF", sw6));
     expect(old.has("p_mp_standard_giga") || old.has("tag_mp_ward")).toBe(true);
     expect([...now].sort()).not.toEqual([...old].sort());
+  });
+});
+
+describe("1.0.7–1.0.8", () => {
+  const v108 = PATCHES.find((p) => p.id === "pvp-1.0.8") ?? PATCHES[0];
+  const sw = v108.rulesets.find((r) => r.smallWorld) ?? smallWorld;
+  const at = (seed: string, extra: Partial<ReaderSettings> = {}) => ({
+    seed,
+    ruleset: sw,
+    gameMode: v108.gameMode,
+    stake: 1,
+    ...extra,
+  });
+
+  it("is the current patch and reads 1.0.7 too", () => {
+    expect(PATCHES[0].id).toBe("pvp-1.0.8");
+    expect(v108.versions).toEqual(["1.0.7", "1.0.8"]);
+    expect(v108.smallerWorld).toBe(true);
+  });
+
+  it("reads a server seed longer than 8 letters", () => {
+    const seed = "ABCDEFGH12345678";
+    expect(normalizeSeed(seed)).toBe(`*${seed}`);
+    expect(tagQueue(at(seed), 2)).not.toEqual(tagQueue(at("ABCDEFGH"), 2));
+  });
+
+  it("culls the survivors again with Smallerworld", () => {
+    for (const seed of SEEDS) {
+      const once = smallWorldBans(at(seed));
+      const twice = smallWorldBans(at(seed, { smallerWorld: true }));
+      for (const k of once) expect(twice.has(k)).toBe(true);
+      const left1 = smallWorldPools(at(seed)).Joker1.length;
+      const left2 = smallWorldPools(at(seed, { smallerWorld: true })).Joker1
+        .length;
+      // A quarter of a quarter (rounded) is left.
+      expect(left2).toBe(left1 - Math.floor(0.5 + left1 * 0.75));
+    }
   });
 });

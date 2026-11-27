@@ -401,12 +401,15 @@ const VOUCHER_PAIRS: [ShopVoucher, ShopVoucher][] = [
   ["v_hone", "v_glow_up"],
 ];
 
-/** A seed as the game accepts one: up to 8 letters and digits, upper case. */
+/**
+ * A seed as the game takes one: letters and digits, upper case. The game's own are 8 long;
+ * from 1.0.7 the server picks match seeds, up to 16 (MPAPI's end screen is sized for 16).
+ */
 function cleanSeed(input: string) {
   return input
     .toUpperCase()
     .replace(/[^A-Z0-9]/g, "")
-    .slice(0, 8);
+    .slice(0, 16);
 }
 
 function Toggle<T extends string | number>({
@@ -1307,6 +1310,8 @@ export function SeedReader({ art }: { art: SeedArt }) {
   const [rulesetId, setRulesetId] = useState(PATCHES[0].rulesets[0].id);
   const [stake, setStake] = useState(1);
   const [deckId, setDeckId] = useState<DeckId | "">("");
+  /** Small World's Smallerworld lobby option (1.0.7+): the cull twice. */
+  const [smallerWorld, setSmallerWorld] = useState(false);
   const [layout, setLayout] = useState<Layout>("band");
   const swRuleset =
     findRuleset(findPatch(patchId), rulesetId).smallWorld ?? false;
@@ -1341,6 +1346,7 @@ export function SeedReader({ art }: { art: SeedArt }) {
     if (p && PATCHES.some((x) => x.id === p)) setPatchId(p);
     const d = params.get("deck");
     if (DECKS.some((x) => x.id === d)) setDeckId(d as DeckId);
+    if (params.get("smallerworld") === "1") setSmallerWorld(true);
   }, []);
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -1355,11 +1361,14 @@ export function SeedReader({ art }: { art: SeedArt }) {
     else url.searchParams.delete("deck");
     if (patchId !== PATCHES[0].id) url.searchParams.set("patch", patchId);
     else url.searchParams.delete("patch");
+    if (smallerWorld) url.searchParams.set("smallerworld", "1");
+    else url.searchParams.delete("smallerworld");
     window.history.replaceState(null, "", url);
-  }, [seed, stake, rulesetId, deckId, patchId]);
+  }, [seed, stake, rulesetId, deckId, patchId, smallerWorld]);
 
   const patch = findPatch(patchId);
   const ruleset = findRuleset(patch, rulesetId);
+  const canSmallerWorld = Boolean(patch.smallerWorld && ruleset.smallWorld);
   // Only the stakes this ruleset's ranked queue plays on; an unlisted one falls back to the first.
   const stakes = STAKES.filter(
     (x) => !ruleset.stakes || ruleset.stakes.includes(x.id),
@@ -1383,8 +1392,17 @@ export function SeedReader({ art }: { art: SeedArt }) {
       pincherUnlocked: true,
       // Gros Michel hasn't gone extinct: where Cavendish would be is shown in the queues.
       grosMichelExtinct: false,
+      smallerWorld: canSmallerWorld && smallerWorld,
     }),
-    [seed, ruleset, patch.gameMode, activeStake, deck],
+    [
+      seed,
+      ruleset,
+      patch.gameMode,
+      activeStake,
+      deck,
+      canSmallerWorld,
+      smallerWorld,
+    ],
   );
 
   // Walking through a log, the reader reads on from the chosen step (from the run's start
@@ -1402,7 +1420,17 @@ export function SeedReader({ art }: { art: SeedArt }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: clears when these change
   useEffect(
     () => setBlocks([]),
-    [seed, patch.id, ruleset.id, activeStake, deck, late, player, stepIndex],
+    [
+      seed,
+      patch.id,
+      ruleset.id,
+      activeStake,
+      deck,
+      smallerWorld,
+      late,
+      player,
+      stepIndex,
+    ],
   );
 
   const loadLog = (logs: LateLog[], match?: string) => {
@@ -1475,7 +1503,7 @@ export function SeedReader({ art }: { art: SeedArt }) {
                       placeholder="e.g. 6EQHIH19"
                       spellCheck={false}
                       autoComplete="off"
-                      className="w-40 rounded-lg border bg-fd-background px-3 py-2 font-mono text-lg uppercase tracking-widest"
+                      className="w-56 rounded-lg border bg-fd-background px-3 py-2 font-mono text-lg uppercase tracking-widest"
                     />
                   </label>
                   <label className="flex flex-col gap-1 text-sm">
@@ -1507,6 +1535,19 @@ export function SeedReader({ art }: { art: SeedArt }) {
                       ))}
                     </select>
                   </label>
+                  {canSmallerWorld && (
+                    <label
+                      className="flex items-center gap-2 py-2 text-sm"
+                      title="The private lobby option that applies Small World's bans twice"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={smallerWorld}
+                        onChange={(e) => setSmallerWorld(e.target.checked)}
+                      />
+                      Smallerworld
+                    </label>
+                  )}
                   <label
                     className="flex items-center gap-2 py-2 text-sm"
                     title="Only The Order is supported for now"
@@ -1569,7 +1610,7 @@ export function SeedReader({ art }: { art: SeedArt }) {
                   ))}
                 </nav>
                 <section
-                  key={`${tab}:${seed}:${activeStake}:${patch.id}:${ruleset.id}:${deck}:${late ? `${player}:${stepIndex}` : ""}`}
+                  key={`${tab}:${seed}:${activeStake}:${patch.id}:${ruleset.id}:${read.smallerWorld ? 2 : 1}:${deck}:${late ? `${player}:${stepIndex}` : ""}`}
                 >
                   {tab === "shop" && <ShopTab settings={read} />}
                   {tab === "jokers" && <JokersTab settings={read} />}
