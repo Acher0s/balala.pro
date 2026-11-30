@@ -1312,6 +1312,8 @@ export function SeedReader({ art }: { art: SeedArt }) {
   const [deckId, setDeckId] = useState<DeckId | "">("");
   /** Small World's Smallerworld lobby option (1.0.7+): the cull twice. */
   const [smallerWorld, setSmallerWorld] = useState(false);
+  /** The address has been read: only then is it written, or the defaults would replace it. */
+  const [addressRead, setAddressRead] = useState(false);
   const [layout, setLayout] = useState<Layout>("band");
   const swRuleset =
     findRuleset(findPatch(patchId), rulesetId).smallWorld ?? false;
@@ -1342,29 +1344,15 @@ export function SeedReader({ art }: { art: SeedArt }) {
     if (STAKES.some((x) => x.id === st)) setStake(st);
     const r = params.get("ruleset");
     if (r) setRulesetId(r);
-    const p = params.get("patch");
+    // "version=1.0.8" (older links: "patch=pvp-1.0.8").
+    const v = params.get("version");
+    const p = v ? `pvp-${v}` : params.get("patch");
     if (p && PATCHES.some((x) => x.id === p)) setPatchId(p);
     const d = params.get("deck");
     if (DECKS.some((x) => x.id === d)) setDeckId(d as DeckId);
     if (params.get("smallerworld") === "1") setSmallerWorld(true);
+    setAddressRead(true);
   }, []);
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    if (seed) url.searchParams.set("seed", seed);
-    else url.searchParams.delete("seed");
-    if (stake > 1) url.searchParams.set("stake", String(stake));
-    else url.searchParams.delete("stake");
-    if (rulesetId !== PATCHES[0].rulesets[0].id)
-      url.searchParams.set("ruleset", rulesetId);
-    else url.searchParams.delete("ruleset");
-    if (deckId) url.searchParams.set("deck", deckId);
-    else url.searchParams.delete("deck");
-    if (patchId !== PATCHES[0].id) url.searchParams.set("patch", patchId);
-    else url.searchParams.delete("patch");
-    if (smallerWorld) url.searchParams.set("smallerworld", "1");
-    else url.searchParams.delete("smallerworld");
-    window.history.replaceState(null, "", url);
-  }, [seed, stake, rulesetId, deckId, patchId, smallerWorld]);
 
   const patch = findPatch(patchId);
   const ruleset = findRuleset(patch, rulesetId);
@@ -1379,6 +1367,34 @@ export function SeedReader({ art }: { art: SeedArt }) {
   const deck = decks.some((d) => d.id === deckId)
     ? (deckId as DeckId)
     : undefined;
+
+  // Keep what's being read in the address, to share: the version, ruleset, stake and deck are
+  // always written, so a link reads the same after the defaults move on (a new version).
+  useEffect(() => {
+    if (!addressRead) return;
+    const url = new URL(window.location.href);
+    const set = (key: string, value: string | undefined) => {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    };
+    set("seed", seed);
+    set("version", patch.id.replace(/^pvp-/, ""));
+    url.searchParams.delete("patch");
+    set("ruleset", ruleset.id);
+    set("stake", String(activeStake));
+    set("deck", deck);
+    set("smallerworld", canSmallerWorld && smallerWorld ? "1" : undefined);
+    window.history.replaceState(null, "", url);
+  }, [
+    addressRead,
+    seed,
+    patch.id,
+    ruleset.id,
+    activeStake,
+    deck,
+    canSmallerWorld,
+    smallerWorld,
+  ]);
   const settings = useMemo<ReaderSettings>(
     () => ({
       seed,
