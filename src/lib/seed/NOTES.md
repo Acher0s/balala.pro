@@ -4,7 +4,28 @@ The reader ports Balatro's RNG (`functions/misc_functions.lua`: pseudohash, pseu
 pseudorandom, pseudorandom_element) and LuaJIT's `math.random` (TW223) to TypeScript, then
 applies what Steamodded 26.1002.0, MultiplayerAPI (The Order: `api/the_order/`,
 `lovely/TheOrder.toml`, `lovely/pool_gating.toml`) and MultiplayerPvP 1.0.5 (the Balanced
-ruleset) change. 1.0.6 is a patch of its own; see "1.0.6" below.
+ruleset) change. 1.0.6 and later are patches of their own; see their sections below.
+
+## 1.0.9
+
+BalatroMultiplayerPvP and MultiplayerAPI v1.0.8..v1.0.9, same Steamodded (26.1002.0).
+
+- Reserved Parking is vanilla again in every ruleset. `layers/balanced.lua` no longer bans
+  `j_reserved_parking` or lists `j_mp_reserved_parking`; both moved to
+  `layers/balanced_parking.lua`, which no ruleset lists. MPAPI auto-gates a joker listed in a
+  layer's `reworked_jokers` on those layers (`api/layers/pool_gating.lua`), so the mod's one is
+  removed from the Commons, and the pools are back to 1.0.5's jokers (with 1.0.6's tags, packs
+  and Manhunt vouchers).
+- Small World's first shop (`layers/smallworld.lua`, a `Game:start_run` hook, fresh runs only):
+  the ante-1 vouchers that the cull banned are removed (and their `spawn` cleared), and if any
+  were, `SMODS.get_next_vouchers(offers)` tops the shop up from the culled pool, drawing more
+  `Voucher0` rolls. Every later voucher moves on by those rolls. `RulesetDef.firstShopCulled`.
+  The ante-1 tags are still swapped as in 1.0.6.
+- Everything else is lobby options (`lib/lobby_settings.lua`; `ranked` locks The Order through
+  `lobby_settings` instead of `force_lobby_options`), the timer, the queue HUD and the score
+  preview. Smallerworld and per-player seeds are unchanged. No new log opcodes.
+
+Not checked against a real 1.0.9 match yet.
 
 ## 1.0.7 and 1.0.8
 
@@ -150,7 +171,8 @@ pools, bans and stakes start as Expanded's. On `apply_bans` (`MPAPI.ApplyBans`, 
   under The Order: stream `Tagreplace10`. In 1.0.5, if the same tag is made again (when you
   skip, for one), it rolls again, which the reader doesn't follow; 1.0.6 keeps the first
   swap. A culled ante-1 voucher is shown
-  as is.
+  as is up to 1.0.8; 1.0.9 takes it out after `start_run` and tops the shop up with
+  `SMODS.get_next_vouchers` on the culled pool (more `Voucher0` rolls), see "1.0.9".
 - A culled `p_buffoon_normal_1` turns off the first shop's guaranteed Buffoon Pack.
 - Decks with starting vouchers (Nebula, Zodiac, Magic, …) swap a culled one through
   `get_next_voucher_key` and reroll the ante-1 voucher (`PVP.apply_fake_back_vouchers`). None

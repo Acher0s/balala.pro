@@ -52,6 +52,12 @@ export interface RulesetDef {
    * picked by a seeded shuffle, and duplicates are allowed (SMODS.showman is always true).
    */
   smallWorld?: boolean;
+  /**
+   * Small World takes the culled vouchers back out of the first shop and rolls new ones from
+   * the culled pool (1.0.9+, layers/smallworld.lua's Game:start_run). Before that, the first
+   * shop's vouchers were rolled before the cull and could be banned ones.
+   */
+  firstShopCulled?: boolean;
 }
 
 /** Decks that change what a seed rolls. Any other deck reads the same as Red Deck. */
@@ -297,8 +303,42 @@ const BALANCED_106: RulesetDef = {
   },
 };
 
+/**
+ * 1.0.9 (BalatroMultiplayerPvP v1.0.8..v1.0.9): every ruleset plays vanilla Reserved Parking
+ * again. The mod's moved to a layer of its own (layers/balanced_parking.lua) that no ruleset
+ * lists, so it's gated out of the pools (MPAPI auto-gates a reworked joker on the layers that
+ * list it). Small World now swaps banned vouchers out of the first shop (`firstShopCulled`).
+ * The rest is lobby UI (lobby_settings), the timer and the queue HUD; the API's layer merge of
+ * table fields (lobby_settings) doesn't touch the pools. Same Steamodded (26.1002.0).
+ */
+const EXPANDED_109: RulesetDef = {
+  ...EXPANDED_106,
+  banned: EXPANDED_106.banned.filter(
+    (k) => !RESERVED_PARKING.banned.includes(k),
+  ),
+  added: { ...EXPANDED_106.added, jokers: EXPANDED.added.jokers },
+};
+
+const SMALL_WORLD_109: RulesetDef = {
+  ...EXPANDED_109,
+  id: "smallworld",
+  name: "Small World",
+  rankedOrder: false,
+  smallWorld: true,
+  firstShopCulled: true,
+};
+
+const BALANCED_109: RulesetDef = { ...BALANCED };
+
 /** Mod versions the reader knows. The first is the current one. */
 export const PATCHES: PatchDef[] = [
+  {
+    id: "pvp-1.0.9",
+    label: "Multiplayer PvP 1.0.9",
+    rulesets: [EXPANDED_109, SMALL_WORLD_109, BALANCED_109],
+    gameMode: ATTRITION,
+    smallerWorld: true,
+  },
   {
     // 1.0.7 and 1.0.8 change nothing the pools or the queues read (BalatroMultiplayerPvP
     // v1.0.6..v1.0.8): the server now picks match seeds, longer than the game's 8 letters (up

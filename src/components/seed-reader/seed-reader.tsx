@@ -1112,7 +1112,9 @@ function VouchersTab({ settings }: { settings: ReaderSettings }) {
         skipped, so click what you bought to see what comes after. A Voucher Tag
         takes the next one from this list.
         {settings.ruleset.smallWorld &&
-          " On Small World the first ante's voucher is rolled before the cull, so it can be one that's banned for the rest of the game."}
+          (settings.ruleset.firstShopCulled
+            ? " On Small World the first ante's voucher is rolled before the cull; a banned one is swapped for another from the culled pool."
+            : " On Small World the first ante's voucher is rolled before the cull, so it can be one that's banned for the rest of the game.")}
       </Note>
       <div className="flex flex-wrap gap-3">
         {list.map((offers, i) => {

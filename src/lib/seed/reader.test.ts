@@ -720,8 +720,7 @@ describe("1.0.7–1.0.8", () => {
     ...extra,
   });
 
-  it("is the current patch and reads 1.0.7 too", () => {
-    expect(PATCHES[0].id).toBe("pvp-1.0.8");
+  it("reads 1.0.7 too", () => {
     expect(v108.versions).toEqual(["1.0.7", "1.0.8"]);
     expect(v108.smallerWorld).toBe(true);
   });
@@ -743,5 +742,77 @@ describe("1.0.7–1.0.8", () => {
       // A quarter of a quarter (rounded) is left.
       expect(left2).toBe(left1 - Math.floor(0.5 + left1 * 0.75));
     }
+  });
+});
+
+describe("1.0.9", () => {
+  const v109 = PATCHES.find((p) => p.id === "pvp-1.0.9") ?? PATCHES[0];
+  const [exp9, sw9, bal9] = v109.rulesets;
+  const at = (
+    seed: string,
+    ruleset = exp9,
+    extra: Partial<ReaderSettings> = {},
+  ): ReaderSettings => ({
+    seed,
+    ruleset,
+    gameMode: v109.gameMode,
+    stake: 1,
+    ...extra,
+  });
+
+  it("is the current patch, with the same rulesets", () => {
+    expect(PATCHES[0].id).toBe("pvp-1.0.9");
+    expect(v109.versions).toBeUndefined();
+    expect(v109.smallerWorld).toBe(true);
+    expect([exp9.id, sw9.id, bal9.id]).toEqual([
+      "expanded",
+      "smallworld",
+      "balanced",
+    ]);
+  });
+
+  it("plays vanilla Reserved Parking again", () => {
+    for (const r of [exp9, sw9, bal9]) {
+      const p = _internal.buildPools(at("X", r));
+      expect(p.jokers[1]).not.toContain("j_mp_reserved_parking");
+      expect(p.jokers[1]).toContain("j_reserved_parking");
+      expect(r.added.jokers?.[1]?.at(-1)).toBe("j_mp_hanging_chad");
+      expect(bannedKeys(at("X", r)).has("j_reserved_parking")).toBe(false);
+    }
+    const e = _internal.buildPools(at("X"));
+    expect(e.jokers[1]).toHaveLength(pools.jokers[1].length + 6);
+    const b = _internal.buildPools(at("X", bal9));
+    expect(b.jokers[1]).toHaveLength(pools.jokers[1].length + 1);
+  });
+
+  it("keeps 1.0.6's tags, packs and Manhunt vouchers", () => {
+    const v106 = PATCHES.find((p) => p.id === "pvp-1.0.6") ?? PATCHES[0];
+    const exp6 = v106.rulesets[0];
+    expect(exp9.added.tags).toEqual(exp6.added.tags);
+    expect(exp9.added.boosters).toEqual(exp6.added.boosters);
+    expect(exp9.added.vouchers).toEqual(exp6.added.vouchers);
+    expect(exp9.closed).toEqual(exp6.closed);
+  });
+
+  it("swaps a banned voucher out of Small World's first shop", () => {
+    const old = { ...sw9, firstShopCulled: false };
+    let swapped = 0;
+    for (let n = 0; n < 200; n++) {
+      const seed = `SW${n}`;
+      const bans = smallWorldBans(at(seed, sw9));
+      for (const deck of [undefined, "violet"] as const) {
+        const now = voucherQueue(at(seed, sw9, { deck }), 4, true);
+        const before = voucherQueue(at(seed, old, { deck }), 4, true);
+        for (const v of now[0]) expect(bans.has(v)).toBe(false);
+        if (before[0].some((v) => bans.has(v))) {
+          swapped++;
+          // The kept ones stay first; the top-up rolls on, so later antes can move.
+          const kept = before[0].filter((v) => !bans.has(v));
+          expect(now[0].slice(0, kept.length)).toEqual(kept);
+          expect(now[0]).toHaveLength(before[0].length);
+        } else expect(now).toEqual(before);
+      }
+    }
+    expect(swapped).toBeGreaterThan(10);
   });
 });

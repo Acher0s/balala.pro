@@ -95,10 +95,19 @@ Clone (shallow is fine) into a scratch folder, never into the repo:
 2. Check the Steamodded version the manifest requires and diff its `lovely/` and the functions
    listed above. The Order's lovely patches match Steamodded's code by text: if Steamodded
    changed the line, the patch may no longer apply.
+   Two things that are easy to miss:
+   - A card moved to a layer that no ruleset lists (1.0.9's `balanced_parking`) is out of
+     every pool: MPAPI auto-gates a key in a layer's `included_*`/`reworked_*` on those layers.
+     Grep `rulesets/` for the layer name before deciding.
+   - Hooks on `Game:start_run` (or `ban_timing.toml`) that change the first shop after the
+     bans (1.0.9's Small World voucher swap) add rolls to a stream, which moves every later
+     roll on it. Grep the diff for `start_run`, `current_round` and `get_next_`.
 3. If only data changed, add a new `PatchDef` first in `PATCHES` (the newest is the default)
    with its own rulesets and game mode; keep the old one so old seeds still read right.
 4. If the logic changed (stream names, sticker order, culling), make the changed behaviour a
-   field on `PatchDef` that `reader.ts` branches on, so older patches keep working. Don't edit
+   field on `PatchDef` that `reader.ts` branches on, so older patches keep working. A change
+   that `ReaderSettings` needs inside the queues can be a field on that patch's own
+   `RulesetDef` instead (1.0.9's `firstShopCulled`), since the settings carry the ruleset. Don't edit
    the shared logic in place.
 5. If Balatro itself updated, rerun `npm run import-seed-pools` and check the diff of
    `pools.generated.json`. A changed order means older patches need the old pools kept.

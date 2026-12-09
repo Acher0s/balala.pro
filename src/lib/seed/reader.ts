@@ -931,12 +931,10 @@ export function voucherQueue(
   // before the first ante's vouchers are rolled.
   const perAnte = 1 + (settings.deck === "violet" ? 1 : 0);
   const out: string[][] = [];
-  for (let ante = 1; ante <= antes; ante++) {
-    const banned = ante === 1 ? firstBans : culledBans;
-    const pool = [
-      ...POOLS.vouchers,
-      ...(settings.ruleset.added.vouchers ?? []),
-    ].map((v) =>
+  let ante = 1;
+  /** SMODS.get_next_vouchers: tops `offered` up to the shop's count, from "Voucher0". */
+  const fill = (banned: ReadonlySet<string>, given: string[]) => {
+    const pool = all.map((v) =>
       have.has(v.key) ||
       banned.has(v.key) ||
       v.requires.some((r) => !have.has(r))
@@ -949,7 +947,7 @@ export function voucherQueue(
       all.map((v) => v.key),
     );
     const size = pool.filter((v) => v !== UNAVAILABLE).length;
-    const offered: string[] = [];
+    const offered = [...given];
     const pick = (stream: string) => {
       const i = game.rng.index(culled.length, stream);
       if (culled[i] === UNAVAILABLE && onOwned) {
@@ -958,7 +956,7 @@ export function voucherQueue(
       }
       return culled[i];
     };
-    for (let i = 0; i < Math.min(size, perAnte); i++) {
+    for (let i = offered.length; i < Math.min(size, perAnte); i++) {
       // The mod's guard: stop when no slot is left that this ante hasn't offered.
       if (!culled.some((v) => v !== UNAVAILABLE && !offered.includes(v))) break;
       let center = pick("Voucher0");
@@ -971,6 +969,17 @@ export function voucherQueue(
         if (it > 1000) center = pick(`Voucher0${it}`);
       }
       offered.push(center);
+    }
+    return offered;
+  };
+  for (; ante <= antes; ante++) {
+    const banned = ante === 1 ? firstBans : culledBans;
+    let offered = fill(banned, []);
+    // 1.0.9's Small World: the first shop drops what the cull banned and tops up from the
+    // culled pool (layers/smallworld.lua, Game:start_run).
+    if (ante === 1 && settings.ruleset.firstShopCulled) {
+      const kept = offered.filter((v) => !culledBans.has(v));
+      if (kept.length < offered.length) offered = fill(culledBans, kept);
     }
     out.push(offered);
     for (const v of offered)
