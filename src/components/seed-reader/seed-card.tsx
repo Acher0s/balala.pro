@@ -154,6 +154,7 @@ export function ItemCard({
   stickers?: string[];
   index?: number;
   note?: ReactNode;
+  /** Faded art, e.g. a joker the pool flags keep out for now. */
   dim?: boolean;
   /** Ringed, e.g. the joker the seek box looks for. */
   highlight?: boolean;
@@ -195,12 +196,15 @@ export function ItemCard({
   return (
     <span
       data-index={index}
-      className={`group relative flex w-[71px] flex-col items-center gap-1 rounded-md ${dim ? "opacity-40" : ""} ${highlight ? "outline outline-2 outline-offset-2 outline-fd-primary" : ""}`}
+      className={`group relative flex w-[71px] flex-col items-center gap-1 rounded-md ${highlight ? "outline outline-2 outline-offset-2 outline-fd-primary" : ""}`}
       style={
-        ring && {
-          outline: `3px ${ring.dashed ? "dashed" : "solid"} ${ring.colour}`,
-          outlineOffset: 3,
-        }
+        // The seek box's ring wins over the card's own.
+        ring && !highlight
+          ? {
+              outline: `3px ${ring.dashed ? "dashed" : "solid"} ${ring.colour}`,
+              outlineOffset: 3,
+            }
+          : undefined
       }
     >
       <button
@@ -216,7 +220,7 @@ export function ItemCard({
         }
         onMouseLeave={() => setQuiet(false)}
         aria-label={onBlock ? `Block ${item.name}` : undefined}
-        className={`relative flex h-[95px] w-[71px] items-center justify-center rounded transition-transform hover:-translate-y-1 focus:-translate-y-1 ${onBlock ? "cursor-pointer" : ""}`}
+        className={`relative flex h-[95px] w-[71px] items-center justify-center rounded transition-transform ${dim ? "opacity-60 grayscale-[40%]" : ""} hover:-translate-y-1 focus:-translate-y-1 ${onBlock ? "cursor-pointer" : ""}`}
       >
         {onBlock && (
           <span

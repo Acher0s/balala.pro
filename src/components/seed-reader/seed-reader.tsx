@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, ChevronLeft, ChevronRight, Undo2 } from "lucide-react";
+import { Ban, ChevronLeft, ChevronRight, Lock, Undo2 } from "lucide-react";
 import {
   Children,
   createContext,
@@ -445,14 +445,26 @@ function Toggle<T extends string | number>({
  * Where Gros Michel's pool flag kept a joker out: Cavendish until Gros Michel goes extinct (or
  * Gros Michel after). The game rolled it and rolled again, so it isn't a slot of its own.
  */
-function Flagged({ itemKey }: { itemKey: string }) {
+function Flagged({
+  itemKey,
+  highlight,
+}: {
+  itemKey: string;
+  highlight?: boolean;
+}) {
   const cav = itemKey === "j_cavendish";
   return (
     <ItemCard
       itemKey={itemKey}
       dim
+      highlight={highlight}
       ring={{ colour: "#009dff", dashed: true }}
-      note={cav ? "if Gros Michel is extinct" : "if not extinct yet"}
+      note={
+        <span className="flex items-center gap-0.5 font-semibold text-[#009dff]">
+          <Lock className="size-3" />
+          {cav ? "Locked" : "If not extinct"}
+        </span>
+      }
       extra={
         cav
           ? "The roll lands on Cavendish here, but it's only in the pool once Gros Michel has gone extinct. Until then the game rolls again and gives the next card. If Gros Michel is extinct by now, Cavendish is here instead (and the stickers and editions after it come one roll later)."
@@ -465,15 +477,18 @@ function Flagged({ itemKey }: { itemKey: string }) {
 /** A queue's card, with the joker Gros Michel's pool flag kept out just before it. */
 function WithFlagged({
   flagged,
+  seekKeys,
   children,
 }: {
   flagged?: string;
+  /** The seek box's cards, to ring the flagged joker when it's the one sought. */
+  seekKeys?: string[];
   children: ReactNode;
 }) {
   if (!flagged) return children;
   return (
     <span className="flex gap-3">
-      <Flagged itemKey={flagged} />
+      <Flagged itemKey={flagged} highlight={seekKeys?.includes(flagged)} />
       {children}
     </span>
   );
@@ -572,7 +587,15 @@ function ShopTab({ settings }: { settings: ReaderSettings }) {
   const seekSlots = useMemo(() => {
     if (!seekKeys) return [];
     return numberSlots(shopQueue(settings, SEEK_SLOTS, mods))
-      .filter(({ item }) => item.kind !== "card" && seekKeys.includes(item.key))
+      .filter(
+        ({ item }) =>
+          item.kind !== "card" &&
+          (seekKeys.includes(item.key) ||
+            // Cavendish (or Gros Michel) where the pool flag keeps it out for now.
+            (item.kind === "joker" &&
+              item.flagged !== undefined &&
+              seekKeys.includes(item.flagged))),
+      )
       .map(({ slot }) => slot);
   }, [settings, mods, seekKeys]);
   // Bring the i-th slot with the sought card into view (wrapping round after the last).
@@ -709,7 +732,11 @@ function ShopTab({ settings }: { settings: ReaderSettings }) {
             seekKeys.includes(item.key);
           if (item.kind === "joker")
             return (
-              <WithFlagged key={slot} flagged={item.flagged}>
+              <WithFlagged
+                key={slot}
+                flagged={item.flagged}
+                seekKeys={seekKeys}
+              >
                 <ItemCard
                   itemKey={item.key}
                   edition={item.edition}
