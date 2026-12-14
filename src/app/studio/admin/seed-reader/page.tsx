@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { LocalTime } from "@/components/local-time";
 import { AutoRefresh } from "@/components/studio/auto-refresh";
 import { Panel } from "@/components/studio/forms";
 import { requireUser } from "@/lib/auth";
@@ -12,14 +13,15 @@ import { ACTIVE_MINUTES } from "@/lib/seed-lookups-shared";
 const PAGE = "/studio/admin/seed-reader";
 const HISTORY = 100;
 
-const time = (iso: string) =>
-  new Date(iso).toLocaleString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+const TIME: Intl.DateTimeFormatOptions = {
+  day: "2-digit",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+};
+/** In the viewer's time zone, not the server's (UTC). */
+const time = (iso: string) => <LocalTime iso={iso} options={TIME} />;
 
 /** Who read it: the signed-in user, or the tab and (hashed) address it came from. */
 function Who({ l }: { l: Pick<LookupView, "user" | "clientId" | "ipHash"> }) {

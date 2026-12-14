@@ -1,9 +1,12 @@
+import { LocalTime } from "@/components/local-time";
 import { NewApiKeyForm, RevokeKeyButton } from "@/components/studio/api-keys";
 import { Panel } from "@/components/studio/forms";
 import { listApiKeys } from "@/lib/api-keys";
 import { requireUser } from "@/lib/auth";
 
-const when = (d: Date | null) => (d ? d.toLocaleString("en-GB") : "never");
+/** In the viewer's time zone, not the server's (UTC). */
+const when = (d: Date | null) =>
+  d ? <LocalTime iso={d.toISOString()} /> : "never";
 
 /** Admins make and revoke the site's API keys here. */
 export default async function ApiKeysPage() {
