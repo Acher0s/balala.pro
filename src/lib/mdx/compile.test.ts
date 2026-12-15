@@ -313,3 +313,82 @@ describe("<IdolWeights> options", () => {
     ]);
   });
 });
+
+describe("<Flowchart>", () => {
+  const chart = `<Flowchart id="std" title="Standard">
+  <Ask id="check" yes="Play it">Already a winner?</Ask>
+  <Ask no="Play your best hand">Any discards left?</Ask>
+  <Ask>
+  Does a draw score 12 or more?
+
+  <Yes to="discard">Keep that **draw**</Yes>
+  </Ask>
+  <Do>Keep your 3 highest cards</Do>
+  <Do id="discard" to="check">Discard the rest</Do>
+</Flowchart>`;
+
+  it("accepts steps, outcomes and jumps", async () => {
+    expect(await problems(chart)).toEqual([]);
+  });
+
+  it("numbers the steps and turns jumps into links", async () => {
+    const { Body } = await compileGuide(guide(chart));
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { createElement } = await import("react");
+    const flow = await import("@/components/flowchart");
+    const html = renderToStaticMarkup(
+      createElement(Body, {
+        components: {
+          Flowchart: flow.Flowchart,
+          Ask: flow.Ask,
+          Do: flow.Do,
+          Yes: flow.Yes,
+          No: flow.No,
+        },
+      }),
+    );
+    for (const n of [1, 2, 3, 4, 5]) expect(html).toContain(`id="std-${n}"`);
+    expect(html).toContain('href="#std-5"'); // step 3's "yes" goes to "discard"
+    expect(html).toContain('href="#std-1"'); // the loop back
+    expect(html).toContain("<strong>draw</strong>");
+    expect(html).not.toContain("Keep that **draw**");
+  });
+
+  it("flags broken jumps, duplicate ids and steps without outcomes", async () => {
+    const p = await problems(`<Flowchart>
+  <Ask id="a" yesTo="nowhere">Q?</Ask>
+  <Ask id="a">Q2?</Ask>
+  <Do to="a">Go</Do>
+</Flowchart>`);
+    expect(p).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining('goes to "nowhere"'),
+        expect.stringContaining('two steps have the id "a"'),
+        expect.stringContaining("needs an outcome"),
+      ]),
+    );
+  });
+
+  it("keeps steps inside a flowchart and outcomes inside a question", async () => {
+    expect(await problems('<Ask yes="x">Q?</Ask>')).toEqual([
+      expect.stringContaining("directly inside a <Flowchart>"),
+    ]);
+    expect(
+      await problems(
+        "<Flowchart>\n  <Do>Go</Do>\n  <Yes>x</Yes>\n</Flowchart>",
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining("only <Ask> and <Do>"),
+        expect.stringContaining("must be inside an <Ask>"),
+      ]),
+    );
+  });
+
+  it("needs distinct ids for two flowcharts on a page", async () => {
+    const one = "<Flowchart>\n  <Do>Go</Do>\n</Flowchart>";
+    expect(await problems(`${one}\n\n${one}`)).toEqual([
+      expect.stringContaining('share the id "flow"'),
+    ]);
+  });
+});

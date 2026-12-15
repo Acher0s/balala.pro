@@ -1,0 +1,11 @@
+{
+  "title": "Small Blind in one hand",
+  "section": "White Stake",
+  "pages": [
+    {
+      "kind": "guide",
+      "slug": "small-blind-in-one",
+      "file": "guides/small-blind-in-one.mdx"
+    }
+  ]
+}

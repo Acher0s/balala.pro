@@ -68,6 +68,11 @@ export const ALLOWED_COMPONENTS = new Set([
   "Step",
   "Accordions",
   "Accordion",
+  "Flowchart",
+  "Ask",
+  "Do",
+  "Yes",
+  "No",
 ]);
 
 const ALLOWED_HTML = new Set(
@@ -438,11 +443,72 @@ function checkComponent(
 
 const line = (node: MdNode) => `line ${node.position?.start?.line ?? "?"}`;
 
+const FLOW_STEPS = new Set(["Ask", "Do"]);
+
+/** <Flowchart>: only steps inside, unique step ids, and every jump lands on a step. */
+function checkFlowchart(node: MdNode, at: string, problems: string[]) {
+  const steps: MdNode[] = [];
+  for (const child of node.children ?? []) {
+    if (child.name && FLOW_STEPS.has(child.name)) steps.push(child);
+    else if (child.type !== "text" || child.value?.trim())
+      problems.push(
+        `${line(child)}: only <Ask> and <Do> steps go inside <Flowchart>, each on its own line`,
+      );
+  }
+  if (!steps.length)
+    problems.push(`${at}: <Flowchart> needs at least one <Ask> or <Do> step`);
+  const ids = new Set<string>();
+  for (const step of steps) {
+    const id = props(step, [], at).id;
+    if (id === undefined) continue;
+    if (typeof id !== "string" || !id)
+      problems.push(`${line(step)}: a step id must be text, e.g. id="discard"`);
+    else if (ids.has(id))
+      problems.push(`${line(step)}: two steps have the id "${id}"`);
+    else ids.add(id);
+  }
+  const target = (to: unknown, where: string) => {
+    if (to !== undefined && (typeof to !== "string" || !ids.has(to)))
+      problems.push(
+        `${where} goes to "${String(to)}", but no step in this flowchart has that id`,
+      );
+  };
+  for (const step of steps) {
+    const sp = props(step, [], at);
+    const sat = line(step);
+    if (step.name === "Do") {
+      target(sp.to, `${sat}: <Do to>`);
+      continue;
+    }
+    const kids = descendants(step, "Yes").concat(descendants(step, "No"));
+    for (const answer of ["Yes", "No"] as const) {
+      const key = answer.toLowerCase();
+      const own = kids.filter((k) => k.name === answer);
+      if (own.length > 1)
+        problems.push(`${sat}: an <Ask> can have only one <${answer}>`);
+      if (own.length && (sp[key] !== undefined || sp[`${key}To`] !== undefined))
+        problems.push(`${sat}: use either ${key}="…" or <${answer}>, not both`);
+      target(sp[`${key}To`], `${sat}: <Ask ${key}To>`);
+      for (const k of own)
+        target(props(k, [], at).to, `${line(k)}: <${answer} to>`);
+    }
+    const hasOutcome =
+      kids.length > 0 ||
+      ["yes", "no", "yesTo", "noTo"].some((k) => sp[k] !== undefined);
+    if (!hasOutcome)
+      problems.push(
+        `${sat}: an <Ask> needs an outcome for yes or no, e.g. yes="Play it"`,
+      );
+  }
+}
+
 function walk(
   node: MdNode,
   problems: string[],
   inCalc: boolean,
   options: ValidateOptions,
+  parent?: string,
+  inAsk = false,
 ) {
   const at = line(node);
   switch (node.type) {
@@ -475,15 +541,31 @@ function walk(
       if ((name === "Input" || name === "Output") && !inCalc) {
         problems.push(`${at}: <${name}> must be inside a <Calc> block`);
       }
+      if (FLOW_STEPS.has(name) && parent !== "Flowchart") {
+        problems.push(
+          `${at}: <${name}> must be directly inside a <Flowchart>, on its own line`,
+        );
+      }
+      if ((name === "Yes" || name === "No") && !inAsk) {
+        problems.push(`${at}: <${name}> must be inside an <Ask>`);
+      }
       const p = props(node, problems, at);
       checkComponent(node, p, at, problems, options);
+      if (name === "Flowchart") checkFlowchart(node, at, problems);
       for (const child of node.children ?? [])
-        walk(child, problems, inCalc || name === "Calc", options);
+        walk(
+          child,
+          problems,
+          inCalc || name === "Calc",
+          options,
+          name,
+          inAsk || name === "Ask",
+        );
       return;
     }
   }
   for (const child of node.children ?? [])
-    walk(child, problems, inCalc, options);
+    walk(child, problems, inCalc, options, node.type, inAsk);
 }
 
 export interface ValidateOptions {
@@ -500,6 +582,15 @@ export function remarkValidateGuide(options: ValidateOptions = {}) {
   return (tree: MdNode) => {
     const problems: string[] = [];
     walk(tree, problems, false, options);
+    // Step anchors are #<flowchart id>-<n>: two flowcharts on a page need different ids.
+    const charts = descendants(tree, "Flowchart");
+    const chartIds = charts.map((c) => String(props(c, [], "").id ?? "flow"));
+    charts.forEach((c, i) => {
+      if (chartIds.indexOf(chartIds[i]) !== i)
+        problems.push(
+          `${line(c)}: two flowcharts on this page share the id "${chartIds[i]}"; give each its own id="…"`,
+        );
+    });
     if (problems.length) throw new GuideValidationError(problems);
   };
 }

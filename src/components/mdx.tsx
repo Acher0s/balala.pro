@@ -18,6 +18,7 @@ import {
 } from "./calc";
 import { Center } from "./center";
 import { Column, Columns } from "./columns";
+import { Ask, Do, Flowchart, No, Yes } from "./flowchart";
 import {
   Booster,
   CardRow,
@@ -82,6 +83,11 @@ export function getMDXComponents(components?: MDXComponents) {
     Bands,
     Band,
     Show,
+    Flowchart,
+    Ask,
+    Do,
+    Yes,
+    No,
     ...components,
   } satisfies MDXComponents;
 }

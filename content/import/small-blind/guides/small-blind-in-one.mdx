@@ -1,0 +1,78 @@
+---
+title: Small Blind in one hand
+description: How to discard to beat the first Small Blind (300 chips) in a single hand, with the standard and Abandoned decks.
+tags: [white stake, discards]
+icon: [card:AH, deck:abandoned]
+---
+
+## What wins
+
+No jokers, no upgrades: only these hands reach 300 chips.
+
+- **Four of a kind**, or any **straight flush**
+- A **straight** from 8-Q, 9-K or 10-A. A 7-J straight scores 296; on the <Deck id="abandoned" /> no straight wins
+- A **flush** whose five cards add up to **40+ chips** (A = 11, 10/J/Q/K = 10)
+- A **full house** where 3 × the trips card + 2 × the pair card is **35+ chips**. Trips of 2s, 3s or 4s never get there
+
+## Odds
+
+| Setup | Out in 1 hand | Out within 2 | Average hands | Best possible, out in 1 |
+| --- | ---: | ---: | ---: | ---: |
+| Standard deck, 3 discards | 83.6% | 93.1% | 1.27 | 86% |
+| Standard deck, 2 discards | 66.7% | 84.9% | 1.57 | 69% |
+| Abandoned deck, 3 discards | 84.2% | 94.5% | 1.23 | 85.5% |
+| Abandoned deck, 2 discards | 64.3% | 85.0% | 1.57 | 65% |
+
+Following the flowcharts below, over a 4-hand blind. For comparison, only chasing flushes or only chasing straights gets you out in 1 hand 77% of the time (standard deck, 3 discards).
+
+## Scoring a draw
+
+A **draw** is a keep that's one card away from a winner. Its **outs** are the cards still in your deck that would finish it; open the deck view to count them.
+
+| Draw | Keep | Outs |
+| --- | --- | --- |
+| Flush | 4 of one suit | Cards of that suit that bring the five to 40+ chips |
+| Straight | 4 of 8-Q, 9-K or 10-A | The missing rank. A-Q-J-10-8 needs a K or a 9: keep all five |
+| Trips | Trips + up to 2 kickers | The 4th card, plus each kicker's matching cards, counting only kickers whose full house reaches 35 |
+| Two pair | Both pairs | Either rank, if the full house reaches 35 |
+
+**Score = outs × cards you discard.** Your best draw is worth keeping at **12 or more**: 3 outs when you keep 4 cards, 4 when you keep 5.
+
+## Flowcharts
+
+Both work the same with 2 or 3 discards.
+
+<Tabs items={['Standard deck', 'Abandoned deck']}>
+<Tab value="Standard deck">
+
+<Flowchart id="standard">
+  <Ask id="check" yes="Play it">Is your hand a winner?</Ask>
+  <Ask no="Play your best hand">Any discards left?</Ask>
+  <Ask yes="Keep that draw" yesTo="discard">Does your best draw score 12 or more?</Ask>
+  <Ask yes="Keep 3 of them, as many of one suit as you can" yesTo="discard">Do you hold 3+ cards that are 10 or higher?</Ask>
+  <Do>Keep your 3 highest cards</Do>
+  <Do id="discard" to="check">Discard the rest</Do>
+</Flowchart>
+
+</Tab>
+<Tab value="Abandoned deck">
+
+<Flowchart id="abandoned">
+  <Ask id="check" yes="Play it">Is your hand a winner?</Ask>
+  <Ask no="Play your best hand">Any discards left?</Ask>
+  <Ask yes="Keep that draw" yesTo="discard">Does your best draw score 12 or more?</Ask>
+  <Ask yes="Keep them, with up to 2 kickers that make a 35-chip full house" yesTo="discard">Trips of 5s or higher?</Ask>
+  <Ask yes="Keep the pair and your highest other card" yesTo="discard">A pair of 5s or higher?</Ask>
+  <Do>Keep your 3 highest cards</Do>
+  <Do id="discard" to="check">Discard the rest</Do>
+</Flowchart>
+
+</Tab>
+</Tabs>
+
+## If you miss
+
+- **Play everything except your best draw**, up to 5 cards. A played hand doubles as a discard, and its chips lower the target for the next hand.
+- **Use all your discards before the first hand.** Saving one for later drops your out-in-1 chance from about 85% to 65–69% and barely helps the second hand.
+
+<small>Vanilla rules, no jokers, The Order's shuffle treated as random. Simulated over 200,000 to 1,000,000 deals per setup.</small>

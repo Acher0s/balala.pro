@@ -419,6 +419,47 @@ Each `Tab`'s `value` must match one of the `items`.
 </Accordions>
 ```
 
+## Flowcharts
+
+A flowchart is a list of numbered steps, read top to bottom. An `Ask` is a question: the answer with an outcome branches to the side, the other answer carries on down. A `Do` is an action. Any step with an `id` can be jumped to, which is how you draw loops.
+
+<Flowchart id="example" title="Before each discard">
+  <Ask id="check" yes="Play it">Is your hand already a winner?</Ask>
+  <Ask no="Play your best hand">Any discards left?</Ask>
+  <Ask yes="Keep that draw" yesTo="discard">Do you have a good draw?</Ask>
+  <Do>Keep your 3 highest cards</Do>
+  <Do id="discard" to="check">Discard the rest</Do>
+</Flowchart>
+
+```mdx
+<Flowchart id="example" title="Before each discard">
+  <Ask id="check" yes="Play it">Is your hand already a winner?</Ask>
+  <Ask no="Play your best hand">Any discards left?</Ask>
+  <Ask yes="Keep that draw" yesTo="discard">Do you have a good draw?</Ask>
+  <Do>Keep your 3 highest cards</Do>
+  <Do id="discard" to="check">Discard the rest</Do>
+</Flowchart>
+```
+
+| Part | What it does |
+| --- | --- |
+| `<Ask yes="…" no="…">` | A question. Give an outcome to one answer; the other carries on to the next step. Give both and the flow stops here unless an outcome jumps |
+| `yesTo="id"` / `noTo="id"` | After that outcome, go to the step with this id |
+| `<Do to="id">` | An action. With `to`, the flow goes to that step instead of the next one |
+| `id` on `<Flowchart>` | Needed when a page has more than one flowchart, so their step links don't clash |
+
+Each step goes on its own line. Readers can click a "Back to 1" or "Go to 5" link to jump to that step.
+
+When an outcome needs formatting or cards, write it as a `<Yes>` or `<No>` inside the question instead of the prop:
+
+```mdx
+<Ask>
+Do you hold three of a kind?
+
+<Yes to="discard">Keep them with up to **2 kickers** <PlayingCard card="KS" /></Yes>
+</Ask>
+```
+
 ## Calculators
 
 Calculators let readers try their own numbers. A `Calc` block holds `Input`s (what readers change) and `Output`s (results from a formula).

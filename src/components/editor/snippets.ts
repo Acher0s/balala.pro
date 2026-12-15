@@ -243,6 +243,16 @@ Only shown while tm is on.
     text: `<PlayingCard card="KH" enhancement="steel" seal="red" />`,
   },
   {
+    label: "Flowchart",
+    text: `<Flowchart id="my-flow" title="Title">
+  <Ask id="start" yes="Play it">Is your hand already a winner?</Ask>
+  <Ask yes="Keep it" yesTo="discard">Do you have a good draw?</Ask>
+  <Do>Keep your 3 highest cards</Do>
+  <Do id="discard" to="start">Discard the rest</Do>
+</Flowchart>
+`,
+  },
+  {
     label: "Callout",
     text: `<Callout type="warn" title="Title">
   Text
