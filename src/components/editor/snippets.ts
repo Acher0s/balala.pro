@@ -245,10 +245,12 @@ Only shown while tm is on.
   {
     label: "Flowchart",
     text: `<Flowchart id="my-flow" title="Title">
-  <Ask id="start" yes="Play it">Is your hand already a winner?</Ask>
-  <Ask yes="Keep it" yesTo="discard">Do you have a good draw?</Ask>
-  <Do>Keep your 3 highest cards</Do>
-  <Do id="discard" to="start">Discard the rest</Do>
+  <Node id="start" col={1} row={1} shape="diamond">Winning hand?</Node>
+  <Node id="play" col={2} row={1} shape="pill" tone="primary">Play it</Node>
+  <Node id="discard" col={1} row={2}>Discard the rest</Node>
+  <Arrow from="start" to="play" label="Yes" />
+  <Arrow from="start" to="discard" label="No" />
+  <Arrow from="discard:left" to="start:left" dashed />
 </Flowchart>
 `,
   },

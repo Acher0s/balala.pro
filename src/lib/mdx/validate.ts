@@ -13,6 +13,15 @@ import type { Node as EsNode, Expression, Program } from "estree";
 import { isSkillLevel, LEVELS } from "@/components/level/levels";
 import { EDITION_IDS, findItem, getPlayingCard } from "@/data/game";
 import type { ItemKind } from "@/data/game-types";
+import {
+  HEADS,
+  MAX_COLS,
+  MAX_ROWS,
+  parseEnd,
+  SHAPES,
+  SIDES,
+  TONES,
+} from "@/lib/flowchart-layout";
 import { assertKnownVariables, compile as compileFormula } from "@/lib/formula";
 import {
   IDOL_COLUMNS,
@@ -69,10 +78,8 @@ export const ALLOWED_COMPONENTS = new Set([
   "Accordions",
   "Accordion",
   "Flowchart",
-  "Ask",
-  "Do",
-  "Yes",
-  "No",
+  "Node",
+  "Arrow",
 ]);
 
 const ALLOWED_HTML = new Set(
@@ -443,62 +450,97 @@ function checkComponent(
 
 const line = (node: MdNode) => `line ${node.position?.start?.line ?? "?"}`;
 
-const FLOW_STEPS = new Set(["Ask", "Do"]);
+const FLOW_PARTS = new Set(["Node", "Arrow"]);
 
-/** <Flowchart>: only steps inside, unique step ids, and every jump lands on a step. */
+/** <Flowchart>: nodes on free cells with unique ids, arrows between nodes that exist. */
 function checkFlowchart(node: MdNode, at: string, problems: string[]) {
-  const steps: MdNode[] = [];
+  const nodes: MdNode[] = [];
+  const arrows: MdNode[] = [];
   for (const child of node.children ?? []) {
-    if (child.name && FLOW_STEPS.has(child.name)) steps.push(child);
+    if (child.name === "Node") nodes.push(child);
+    else if (child.name === "Arrow") arrows.push(child);
     else if (child.type !== "text" || child.value?.trim())
       problems.push(
-        `${line(child)}: only <Ask> and <Do> steps go inside <Flowchart>, each on its own line`,
+        `${line(child)}: only <Node> and <Arrow> go inside <Flowchart>, each on its own line`,
       );
   }
-  if (!steps.length)
-    problems.push(`${at}: <Flowchart> needs at least one <Ask> or <Do> step`);
-  const ids = new Set<string>();
-  for (const step of steps) {
-    const id = props(step, [], at).id;
-    if (id === undefined) continue;
-    if (typeof id !== "string" || !id)
-      problems.push(`${line(step)}: a step id must be text, e.g. id="discard"`);
-    else if (ids.has(id))
-      problems.push(`${line(step)}: two steps have the id "${id}"`);
-    else ids.add(id);
-  }
-  const target = (to: unknown, where: string) => {
-    if (to !== undefined && (typeof to !== "string" || !ids.has(to)))
+  if (!nodes.length)
+    problems.push(`${at}: <Flowchart> needs at least one <Node>`);
+  const oneOf = (
+    v: unknown,
+    allowed: readonly string[],
+    what: string,
+    where: string,
+  ) => {
+    if (v !== undefined && !allowed.includes(v as string))
       problems.push(
-        `${where} goes to "${String(to)}", but no step in this flowchart has that id`,
+        `${where}: ${what} must be one of ${allowed.join(", ")}, not "${String(v)}"`,
       );
   };
-  for (const step of steps) {
-    const sp = props(step, [], at);
-    const sat = line(step);
-    if (step.name === "Do") {
-      target(sp.to, `${sat}: <Do to>`);
-      continue;
-    }
-    const kids = descendants(step, "Yes").concat(descendants(step, "No"));
-    for (const answer of ["Yes", "No"] as const) {
-      const key = answer.toLowerCase();
-      const own = kids.filter((k) => k.name === answer);
-      if (own.length > 1)
-        problems.push(`${sat}: an <Ask> can have only one <${answer}>`);
-      if (own.length && (sp[key] !== undefined || sp[`${key}To`] !== undefined))
-        problems.push(`${sat}: use either ${key}="…" or <${answer}>, not both`);
-      target(sp[`${key}To`], `${sat}: <Ask ${key}To>`);
-      for (const k of own)
-        target(props(k, [], at).to, `${line(k)}: <${answer} to>`);
-    }
-    const hasOutcome =
-      kids.length > 0 ||
-      ["yes", "no", "yesTo", "noTo"].some((k) => sp[k] !== undefined);
-    if (!hasOutcome)
+  const whole = (v: unknown, max: number, what: string, where: string) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > max) {
       problems.push(
-        `${sat}: an <Ask> needs an outcome for yes or no, e.g. yes="Play it"`,
+        `${where}: ${what} must be a whole number from 1 to ${max}`,
       );
+      return undefined;
+    }
+    return n;
+  };
+  const ids = new Set<string>();
+  const taken = new Map<string, string>();
+  for (const n of nodes) {
+    const p = props(n, [], at);
+    const where = line(n);
+    const id = p.id;
+    if (typeof id !== "string" || !id || id.includes(":"))
+      problems.push(
+        `${where}: a <Node> needs an id, e.g. id="discard" (no ":")`,
+      );
+    else if (ids.has(id))
+      problems.push(`${where}: two nodes have the id "${id}"`);
+    else ids.add(id);
+    oneOf(p.shape, SHAPES, "shape", where);
+    oneOf(p.tone, TONES, "tone", where);
+    const col = whole(p.col, MAX_COLS, "col", where);
+    const row = whole(p.row, MAX_ROWS, "row", where);
+    const span =
+      p.span === undefined ? 1 : whole(p.span, MAX_COLS, "span", where);
+    if (col && span && col + span - 1 > MAX_COLS)
+      problems.push(`${where}: this node runs past column ${MAX_COLS}`);
+    if (!col || !row || !span) continue;
+    for (let c = col; c < col + span; c++) {
+      const other = taken.get(`${c},${row}`);
+      if (other)
+        problems.push(
+          `${where}: this node overlaps "${other}" at column ${c}, row ${row}`,
+        );
+      else taken.set(`${c},${row}`, String(id));
+    }
+  }
+  for (const a of arrows) {
+    const p = props(a, [], at);
+    const where = line(a);
+    for (const end of ["from", "to"] as const) {
+      const v = p[end];
+      if (typeof v !== "string" || !v) {
+        problems.push(`${where}: an <Arrow> needs ${end}="node id"`);
+        continue;
+      }
+      const [id, side] = parseEnd(v);
+      if (!ids.has(id))
+        problems.push(
+          `${where}: <Arrow ${end}> is "${id}", but no node in this flowchart has that id`,
+        );
+      if (side !== undefined && !SIDES.includes(side))
+        problems.push(
+          `${where}: "${v}" ends in an unknown side; use :top, :right, :bottom or :left`,
+        );
+    }
+    oneOf(p.head, HEADS, "head", where);
+    oneOf(p.tone, TONES, "tone", where);
+    if (p.label !== undefined && typeof p.label !== "string")
+      problems.push(`${where}: an arrow's label must be text`);
   }
 }
 
@@ -508,7 +550,6 @@ function walk(
   inCalc: boolean,
   options: ValidateOptions,
   parent?: string,
-  inAsk = false,
 ) {
   const at = line(node);
   switch (node.type) {
@@ -541,31 +582,21 @@ function walk(
       if ((name === "Input" || name === "Output") && !inCalc) {
         problems.push(`${at}: <${name}> must be inside a <Calc> block`);
       }
-      if (FLOW_STEPS.has(name) && parent !== "Flowchart") {
+      if (FLOW_PARTS.has(name) && parent !== "Flowchart") {
         problems.push(
           `${at}: <${name}> must be directly inside a <Flowchart>, on its own line`,
         );
-      }
-      if ((name === "Yes" || name === "No") && !inAsk) {
-        problems.push(`${at}: <${name}> must be inside an <Ask>`);
       }
       const p = props(node, problems, at);
       checkComponent(node, p, at, problems, options);
       if (name === "Flowchart") checkFlowchart(node, at, problems);
       for (const child of node.children ?? [])
-        walk(
-          child,
-          problems,
-          inCalc || name === "Calc",
-          options,
-          name,
-          inAsk || name === "Ask",
-        );
+        walk(child, problems, inCalc || name === "Calc", options, name);
       return;
     }
   }
   for (const child of node.children ?? [])
-    walk(child, problems, inCalc, options, node.type, inAsk);
+    walk(child, problems, inCalc, options, node.type);
 }
 
 export interface ValidateOptions {

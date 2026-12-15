@@ -1,34 +1,38 @@
-import { ArrowDown, CornerDownRight, Undo2 } from "lucide-react";
 import {
   Children,
-  cloneElement,
   isValidElement,
   type ReactElement,
   type ReactNode,
 } from "react";
+import {
+  defaultSides,
+  fieldSize,
+  type Head,
+  labelSpot,
+  type NodeBox,
+  nodeBox,
+  PAD,
+  parseEnd,
+  pathData,
+  route,
+  type Shape,
+  type Tone,
+} from "@/lib/flowchart-layout";
 
 /**
- * A flowchart drawn as numbered steps, top to bottom. Questions (<Ask>) branch to the side;
- * the answer without an outcome carries on down. Steps can jump to another step by id, which
- * is how loops are drawn.
+ * A flowchart: shapes placed on a grid, joined by arrows.
  *
- *   <Flowchart id="standard" title="Standard deck">
- *     <Ask id="check" yes="Play it">Is your hand already a winner?</Ask>
- *     <Ask yes="Keep that draw" yesTo="discard">Does a draw score 12 or more?</Ask>
- *     <Do>Keep your 3 highest cards</Do>
- *     <Do id="discard" to="check">Discard the rest</Do>
+ *   <Flowchart id="discard" title="Before each discard">
+ *     <Node id="win" col={1} row={1} shape="diamond">Winning hand?</Node>
+ *     <Node id="play" col={2} row={1} shape="pill" tone="primary">Play it</Node>
+ *     <Node id="keep" col={1} row={2}>Keep your best draw</Node>
+ *     <Arrow from="win" to="play" label="Yes" />
+ *     <Arrow from="win" to="keep" label="No" />
+ *     <Arrow from="keep:left" to="win:left" dashed />
  *   </Flowchart>
  *
- * Outcomes can also be written as children when they need formatting or cards:
- *
- *   <Ask>
- *   Does a draw score 12 or more?
- *
- *   <Yes to="discard">Keep that draw: **outs × cards discarded**</Yes>
- *   </Ask>
- *
- * Every step gets an anchor (#<flowchart id>-<number>), so jumps are links that highlight
- * their target.
+ * Arrows leave and enter nodes at the middle of a side; add ":top", ":right", ":bottom" or
+ * ":left" to an end to pick the side, otherwise the sides facing each other are used.
  */
 export function Flowchart({
   id = "flow",
@@ -39,243 +43,284 @@ export function Flowchart({
   title?: string;
   children?: ReactNode;
 }) {
-  const steps = Children.toArray(children).filter(
-    (c): c is ReactElement<StepProps> =>
-      isValidElement(c) && (c.type === Ask || c.type === Do),
-  );
-  const number = new Map<string, number>();
-  steps.forEach((s, i) => {
-    if (s.props.id) number.set(s.props.id, i + 1);
-  });
-  const anchor = (n: number) => `${id}-${n}`;
-  const jump = (from: number, to: string | undefined) => {
-    const n = to ? number.get(to) : undefined;
-    return n ? (
-      <JumpLink href={`#${anchor(n)}`} back={n <= from} n={n} />
-    ) : null;
-  };
+  const kids = Children.toArray(children).filter(isValidElement);
+  const nodes = kids
+    .filter((c): c is ReactElement<NodeProps> => c.type === Node)
+    .map((c) => {
+      const p = c.props;
+      const shape = p.shape ?? "box";
+      const col = int(p.col);
+      const row = int(p.row);
+      const span = int(p.span ?? 1);
+      return {
+        ...p,
+        shape,
+        col,
+        row,
+        span,
+        box: nodeBox(shape, col, row, span),
+      };
+    });
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const arrows = kids
+    .filter((c): c is ReactElement<ArrowProps> => c.type === Arrow)
+    .flatMap((c) => {
+      const p = c.props;
+      const [fromId, fromSide] = parseEnd(p.from);
+      const [toId, toSide] = parseEnd(p.to);
+      const a = byId.get(fromId);
+      const b = byId.get(toId);
+      if (!a || !b) return [];
+      const [s1, s2] = defaultSides(a.box, b.box);
+      const pts = route(a.box, fromSide ?? s1, b.box, toSide ?? s2);
+      return [{ ...p, a, b, pts }];
+    });
+  // Grow the field to fit lines that go around the outside, and their labels.
+  const grid = fieldSize(nodes);
+  let width = grid.width;
+  let height = grid.height;
+  for (const a of arrows) {
+    for (const [x, y] of a.pts) {
+      width = Math.max(width, x + PAD);
+      height = Math.max(height, y + PAD);
+    }
+    if (a.label) {
+      const spot = labelSpot(a.pts);
+      const w = a.label.length * 7.5;
+      width = Math.max(
+        width,
+        (spot.anchor === "start" ? spot.x + w : spot.x + w / 2) + 8,
+      );
+    }
+  }
+  const tones = [...new Set(arrows.map((a) => a.tone ?? "default"))];
+  const marker = (tone: Tone) => `${id}-head-${tone}`;
 
   return (
-    <figure className="not-prose my-6 rounded-xl border bg-fd-card p-4 sm:p-5">
+    <figure className="not-prose my-6 overflow-hidden rounded-xl border bg-fd-card">
       {title && (
-        <figcaption className="mb-4 text-sm font-semibold">{title}</figcaption>
+        <figcaption className="border-b px-4 py-2.5 text-sm font-semibold">
+          {title}
+        </figcaption>
       )}
-      <ol className="flex flex-col">
-        {steps.map((step, i) => {
-          const n = i + 1;
-          const last = i === steps.length - 1;
-          const isAsk = step.type === Ask;
-          const p = step.props as AskProps & DoProps;
-          const { body, yes, no } = isAsk
-            ? splitOutcomes(p)
-            : { body: p.children, yes: undefined, no: undefined };
-          // An <Ask> carries on down through the answer that has no outcome of its own.
-          const goesOn = isAsk ? (!yes ? "Yes" : !no ? "No" : null) : null;
-          const continues = isAsk ? goesOn !== null : !p.to;
-          const branch =
-            goesOn === "Yes"
-              ? no && { label: "No", ...no }
-              : yes && { label: "Yes", ...yes };
-          const second =
-            goesOn === null && no ? { label: "No", ...no } : undefined;
-
-          return (
-            <li
-              key={n}
-              id={anchor(n)}
-              className="group relative grid scroll-mt-24 grid-cols-[1.75rem_minmax(0,1fr)] gap-x-3 pb-5 last:pb-0 sm:grid-cols-[1.75rem_minmax(0,1fr)_minmax(0,1fr)]"
-            >
-              {continues && !last && (
-                <span
-                  aria-hidden
-                  className="absolute top-7 bottom-0 left-[0.875rem] w-px -translate-x-1/2 bg-fd-muted-foreground/30"
-                />
-              )}
-              <span className="relative flex size-7 items-center justify-center rounded-full border bg-fd-background text-xs font-semibold tabular-nums">
-                {n}
-              </span>
-              <div className="min-w-0">
-                <div
-                  className={
-                    isAsk
-                      ? "rounded-lg border border-l-4 border-l-fd-primary bg-fd-background px-3 py-2 font-medium group-target:ring-2 group-target:ring-fd-primary/50 [&_p]:m-0"
-                      : "rounded-lg bg-fd-secondary px-3 py-2 group-target:ring-2 group-target:ring-fd-primary/50 [&_p]:m-0"
-                  }
+      <div className="overflow-x-auto bg-[radial-gradient(var(--color-fd-border)_1px,transparent_1px)] [background-size:18px_18px]">
+        <div className="relative mx-auto" style={{ width, height }}>
+          <svg
+            aria-hidden
+            width={width}
+            height={height}
+            className="absolute inset-0 overflow-visible"
+          >
+            <defs>
+              {tones.map((tone) => (
+                <marker
+                  key={tone}
+                  id={marker(tone)}
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="7"
+                  markerHeight="7"
+                  orient="auto-start-reverse"
                 >
-                  {body}
-                </div>
-                {goesOn && !last && (
-                  <GoesOn className="hidden sm:flex">{goesOn}</GoesOn>
-                )}
-                {!isAsk && jump(n, p.to)}
-              </div>
-              {(branch || second) && (
-                <div className="col-start-2 mt-2 flex flex-col gap-2 sm:col-start-3 sm:mt-0">
-                  {[branch, second].map(
-                    (b) =>
-                      b && (
-                        <Branch key={b.label} label={b.label}>
-                          <div
-                            className={
-                              b.to
-                                ? "rounded-lg border bg-fd-background px-3 py-2 [&_p]:m-0"
-                                : "rounded-lg border border-fd-primary/40 bg-fd-primary/10 px-3 py-2 font-medium [&_p]:m-0"
-                            }
-                          >
-                            {b.content}
-                          </div>
-                          {jump(n, b.to)}
-                        </Branch>
-                      ),
+                  <path d="M0 0.5 L10 5 L0 9.5 z" fill={STROKE[tone]} />
+                </marker>
+              ))}
+            </defs>
+            {arrows.map((arrow, i) => {
+              const tone = arrow.tone ?? "default";
+              const head: Head = arrow.head ?? "end";
+              const spot = arrow.label ? labelSpot(arrow.pts) : null;
+              return (
+                // biome-ignore lint/suspicious/noArrayIndexKey: arrows have no id and never reorder
+                <g key={i}>
+                  <path
+                    d={pathData(arrow.pts)}
+                    fill="none"
+                    stroke={STROKE[tone]}
+                    strokeWidth={arrow.thick ? 2.75 : 1.5}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeDasharray={
+                      arrow.dotted ? "0.5 5" : arrow.dashed ? "6 5" : undefined
+                    }
+                    markerEnd={
+                      head === "end" || head === "both"
+                        ? `url(#${marker(tone)})`
+                        : undefined
+                    }
+                    markerStart={
+                      head === "start" || head === "both"
+                        ? `url(#${marker(tone)})`
+                        : undefined
+                    }
+                  />
+                  {spot && (
+                    <text
+                      x={spot.x}
+                      y={spot.y}
+                      textAnchor={spot.anchor}
+                      className="text-[11px] font-bold tracking-wide uppercase"
+                      fill={STROKE[tone]}
+                    >
+                      {arrow.label}
+                    </text>
                   )}
-                </div>
-              )}
-              {/* On phones the branch sits below the question, so "carry on down" goes after it. */}
-              {goesOn && !last && (
-                <GoesOn className="col-start-2 flex sm:hidden">{goesOn}</GoesOn>
-              )}
+                </g>
+              );
+            })}
+          </svg>
+          {nodes.map((n) => (
+            <FlowNode
+              key={n.id}
+              shape={n.shape}
+              tone={n.tone ?? "default"}
+              box={n.box}
+            >
+              {n.children}
+            </FlowNode>
+          ))}
+        </div>
+      </div>
+      {arrows.length > 0 && (
+        <ul className="sr-only">
+          {arrows.map((a, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: arrows have no id and never reorder
+            <li key={i}>
+              From “{a.a.children}” {a.label ? `(${a.label}) ` : ""}to “
+              {a.b.children}”
             </li>
-          );
-        })}
-      </ol>
+          ))}
+        </ul>
+      )}
     </figure>
   );
 }
 
-interface StepProps {
-  id?: string;
+const STROKE: Record<Tone, string> = {
+  default: "var(--color-fd-muted-foreground)",
+  primary: "var(--color-fd-primary)",
+  muted:
+    "color-mix(in oklab, var(--color-fd-muted-foreground) 55%, transparent)",
+};
+
+const int = (v: unknown) => Math.max(1, Math.round(Number(v)) || 1);
+
+interface NodeProps {
+  id: string;
+  col: number | string;
+  row: number | string;
+  /** box (default), diamond, pill or circle. */
+  shape?: Shape;
+  /** How many columns a box, diamond or pill covers. */
+  span?: number | string;
+  tone?: Tone;
   children?: ReactNode;
 }
-interface AskProps extends StepProps {
-  /** Short outcome for "yes", e.g. yes="Play it". */
-  yes?: string;
-  /** Short outcome for "no". */
-  no?: string;
-  /** Step id to go to after the "yes" outcome. */
-  yesTo?: string;
-  /** Step id to go to after the "no" outcome. */
-  noTo?: string;
-}
-interface DoProps extends StepProps {
-  /** Step id to go to next instead of the step below (draws a loop). */
-  to?: string;
-}
-interface OutcomeProps {
-  to?: string;
-  children?: ReactNode;
+interface ArrowProps {
+  /** Node id, optionally with a side: "win" or "win:left". */
+  from: string;
+  to: string;
+  label?: string;
+  dashed?: boolean;
+  dotted?: boolean;
+  thick?: boolean;
+  /** Where the arrowheads go: end (default), start, both or none. */
+  head?: Head;
+  tone?: Tone;
 }
 
-/** A question. Rendered by its <Flowchart>. */
-export function Ask(_: AskProps) {
+/** A shape in a <Flowchart>. Rendered by its flowchart. */
+export function Node(_: NodeProps) {
   return null;
 }
-/** An action. Rendered by its <Flowchart>. */
-export function Do(_: DoProps) {
-  return null;
-}
-/** The outcome of answering yes to an <Ask>. */
-export function Yes(_: OutcomeProps) {
-  return null;
-}
-/** The outcome of answering no to an <Ask>. */
-export function No(_: OutcomeProps) {
+/** A line between two nodes of a <Flowchart>. Rendered by its flowchart. */
+export function Arrow(_: ArrowProps) {
   return null;
 }
 
-interface Outcome {
-  content?: ReactNode;
-  to?: string;
-}
+const NODE_TONE: Record<Tone, string> = {
+  default: "border-fd-muted-foreground/40 bg-fd-background",
+  primary:
+    "border-fd-primary bg-[color-mix(in_oklab,var(--color-fd-primary)_14%,var(--color-fd-background))] font-semibold",
+  muted:
+    "border-dashed border-fd-muted-foreground/40 bg-fd-card text-fd-muted-foreground",
+};
+const DIAMOND_TONE: Record<
+  Tone,
+  { fill: string; stroke: string; dash?: string }
+> = {
+  default: {
+    fill: "var(--color-fd-background)",
+    stroke:
+      "color-mix(in oklab, var(--color-fd-muted-foreground) 40%, transparent)",
+  },
+  primary: {
+    fill: "color-mix(in oklab, var(--color-fd-primary) 14%, var(--color-fd-background))",
+    stroke: "var(--color-fd-primary)",
+  },
+  muted: {
+    fill: "var(--color-fd-card)",
+    stroke:
+      "color-mix(in oklab, var(--color-fd-muted-foreground) 40%, transparent)",
+    dash: "5 4",
+  },
+};
 
-/** Pulls <Yes>/<No> out of an <Ask>'s children (also from inside paragraphs) and merges the props. */
-function splitOutcomes(p: AskProps) {
-  const found: { yes?: Outcome; no?: Outcome } = {};
-  const strip = (nodes: ReactNode): ReactNode =>
-    Children.map(nodes, (child) => {
-      if (!isValidElement<{ children?: ReactNode } & OutcomeProps>(child))
-        return child;
-      if (child.type === Yes || child.type === No) {
-        found[child.type === Yes ? "yes" : "no"] = {
-          content: child.props.children,
-          to: child.props.to,
-        };
-        return null;
-      }
-      return child.props.children === undefined
-        ? child
-        : cloneElement(child, undefined, strip(child.props.children));
-    });
-  const body = strip(p.children);
-  const outcome = (
-    text: string | undefined,
-    to: string | undefined,
-    child: Outcome | undefined,
-  ): Outcome | undefined =>
-    child ?? (text || to ? { content: text, to } : undefined);
-  return {
-    body,
-    yes: outcome(p.yes, p.yesTo, found.yes),
-    no: outcome(p.no, p.noTo, found.no),
-  };
-}
-
-/** The answer that carries on to the next step. */
-function GoesOn({
-  className,
+function FlowNode({
+  shape,
+  tone,
+  box,
   children,
 }: {
-  className: string;
+  shape: Shape;
+  tone: Tone;
+  box: NodeBox;
   children: ReactNode;
 }) {
+  const place = {
+    left: box.x - box.w / 2,
+    top: box.y - box.h / 2,
+    width: box.w,
+    height: box.h,
+  };
+  const text = "text-center text-[13px] leading-[1.25] [&_p]:m-0";
+  if (shape === "diamond") {
+    const t = DIAMOND_TONE[tone];
+    return (
+      <div className="absolute flex items-center justify-center" style={place}>
+        <svg
+          aria-hidden
+          className="absolute inset-0"
+          width={box.w}
+          height={box.h}
+          viewBox={`0 0 ${box.w} ${box.h}`}
+        >
+          <polygon
+            points={`${box.w / 2},1 ${box.w - 1},${box.h / 2} ${box.w / 2},${box.h - 1} 1,${box.h / 2}`}
+            fill={t.fill}
+            stroke={t.stroke}
+            strokeWidth="1.5"
+            strokeDasharray={t.dash}
+            strokeLinejoin="round"
+          />
+        </svg>
+        <div
+          className={`relative font-medium ${tone === "muted" ? "text-fd-muted-foreground" : ""} ${tone === "primary" ? "font-semibold" : ""} ${text}`}
+          style={{ maxWidth: box.w * 0.62 }}
+        >
+          {children}
+        </div>
+      </div>
+    );
+  }
+  const radius = shape === "box" ? "rounded-lg" : "rounded-full";
   return (
-    <span
-      className={`${className} mt-1.5 items-center gap-1 text-[11px] font-bold tracking-wide text-fd-muted-foreground uppercase`}
+    <div
+      className={`absolute flex items-center justify-center border-[1.5px] px-3 shadow-sm ${radius} ${NODE_TONE[tone]} ${text}`}
+      style={place}
     >
-      <ArrowDown className="size-3" aria-hidden />
       {children}
-    </span>
-  );
-}
-
-function Branch({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-start gap-2">
-      <CornerDownRight
-        className="mt-2.5 size-4 shrink-0 text-fd-muted-foreground sm:hidden"
-        aria-hidden
-      />
-      <span
-        aria-hidden
-        className="mt-[1.1rem] hidden h-px w-4 shrink-0 bg-fd-border sm:block"
-      />
-      <span className="mt-2 w-7 shrink-0 text-[11px] font-bold tracking-wide text-fd-muted-foreground uppercase">
-        {label}
-      </span>
-      <div className="min-w-0 flex-1">{children}</div>
     </div>
-  );
-}
-
-function JumpLink({
-  href,
-  back,
-  n,
-}: {
-  href: string;
-  back: boolean;
-  n: number;
-}) {
-  return (
-    <a
-      href={href}
-      className="mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs text-fd-muted-foreground no-underline transition-colors hover:text-fd-foreground"
-    >
-      {back ? (
-        <Undo2 className="size-3" aria-hidden />
-      ) : (
-        <ArrowDown className="size-3" aria-hidden />
-      )}
-      {back ? "Back to" : "Go to"} {n}
-    </a>
   );
 }

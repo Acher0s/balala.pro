@@ -421,44 +421,58 @@ Each `Tab`'s `value` must match one of the `items`.
 
 ## Flowcharts
 
-A flowchart is a list of numbered steps, read top to bottom. An `Ask` is a question: the answer with an outcome branches to the side, the other answer carries on down. A `Do` is an action. Any step with an `id` can be jumped to, which is how you draw loops.
+A flowchart is a field of shapes joined by arrows. Place each `Node` in a grid cell with `col` and `row` (counting from 1, top left), then draw `Arrow`s between node ids.
 
 <Flowchart id="example" title="Before each discard">
-  <Ask id="check" yes="Play it">Is your hand already a winner?</Ask>
-  <Ask no="Play your best hand">Any discards left?</Ask>
-  <Ask yes="Keep that draw" yesTo="discard">Do you have a good draw?</Ask>
-  <Do>Keep your 3 highest cards</Do>
-  <Do id="discard" to="check">Discard the rest</Do>
+  <Node id="win" col={1} row={1} shape="diamond">Winning hand?</Node>
+  <Node id="play" col={2} row={1} shape="pill" tone="primary">Play it</Node>
+  <Node id="draw" col={1} row={2} shape="diamond">Good draw?</Node>
+  <Node id="keep" col={2} row={2}>Keep that draw</Node>
+  <Node id="high" col={1} row={3}>Keep your 3 highest cards</Node>
+  <Node id="discard" col={2} row={3}>Discard the rest</Node>
+  <Arrow from="win" to="play" label="Yes" />
+  <Arrow from="win" to="draw" label="No" />
+  <Arrow from="draw" to="keep" label="Yes" />
+  <Arrow from="draw" to="high" label="No" />
+  <Arrow from="keep" to="discard" />
+  <Arrow from="high" to="discard" />
+  <Arrow from="discard:right" to="win:top" label="Next discard" dashed />
 </Flowchart>
 
 ```mdx
 <Flowchart id="example" title="Before each discard">
-  <Ask id="check" yes="Play it">Is your hand already a winner?</Ask>
-  <Ask no="Play your best hand">Any discards left?</Ask>
-  <Ask yes="Keep that draw" yesTo="discard">Do you have a good draw?</Ask>
-  <Do>Keep your 3 highest cards</Do>
-  <Do id="discard" to="check">Discard the rest</Do>
+  <Node id="win" col={1} row={1} shape="diamond">Winning hand?</Node>
+  <Node id="play" col={2} row={1} shape="pill" tone="primary">Play it</Node>
+  <Node id="draw" col={1} row={2} shape="diamond">Good draw?</Node>
+  <Node id="keep" col={2} row={2}>Keep that draw</Node>
+  <Node id="high" col={1} row={3}>Keep your 3 highest cards</Node>
+  <Node id="discard" col={2} row={3}>Discard the rest</Node>
+  <Arrow from="win" to="play" label="Yes" />
+  <Arrow from="win" to="draw" label="No" />
+  <Arrow from="draw" to="keep" label="Yes" />
+  <Arrow from="draw" to="high" label="No" />
+  <Arrow from="keep" to="discard" />
+  <Arrow from="high" to="discard" />
+  <Arrow from="discard:right" to="win:top" label="Next discard" dashed />
 </Flowchart>
 ```
 
-| Part | What it does |
-| --- | --- |
-| `<Ask yes="…" no="…">` | A question. Give an outcome to one answer; the other carries on to the next step. Give both and the flow stops here unless an outcome jumps |
-| `yesTo="id"` / `noTo="id"` | After that outcome, go to the step with this id |
-| `<Do to="id">` | An action. With `to`, the flow goes to that step instead of the next one |
-| `id` on `<Flowchart>` | Needed when a page has more than one flowchart, so their step links don't clash |
+| Prop | On | What it does |
+| --- | --- | --- |
+| `id` | `Node` | Name used by arrows. Required, unique within the flowchart |
+| `col`, `row` | `Node` | Grid cell, from 1. Up to 8 columns |
+| `shape` | `Node` | `box` (default), `diamond` for questions, `pill` for start/end, `circle` |
+| `span` | `Node` | How many columns a box, diamond or pill covers, for longer text |
+| `tone` | `Node`, `Arrow` | `default`, `primary` (highlighted) or `muted` (faded, dashed outline) |
+| `from`, `to` | `Arrow` | Node ids. Add `:top`, `:right`, `:bottom` or `:left` to pick the side, e.g. `discard:left` |
+| `label` | `Arrow` | Short text beside the line, e.g. `"Yes"` |
+| `dashed`, `dotted`, `thick` | `Arrow` | Line style |
+| `head` | `Arrow` | Arrowheads: `end` (default), `start`, `both` or `none` |
+| `id`, `title` | `Flowchart` | Give each flowchart on a page its own `id` |
 
-Each step goes on its own line. Readers can click a "Back to 1" or "Go to 5" link to jump to that step.
+Without a side, an arrow joins the sides facing each other; for a node further down and to the side, it leaves sideways and enters from above. Arrows bend at right angles. To loop back up, pick sides that face outward (`discard:right` to `win:top`): the line goes around the outside. Leaving and entering on the same side (`discard:left` to `win:left`) draws a bracket.
 
-When an outcome needs formatting or cards, write it as a `<Yes>` or `<No>` inside the question instead of the prop:
-
-```mdx
-<Ask>
-Do you hold three of a kind?
-
-<Yes to="discard">Keep them with up to **2 kickers** <PlayingCard card="KS" /></Yes>
-</Ask>
-```
+Node text can use **bold**, cards and links. On narrow screens a wide flowchart scrolls sideways.
 
 ## Calculators
 

@@ -46,25 +46,61 @@ Both work the same with 2 or 3 discards.
 <Tab value="Standard deck">
 
 <Flowchart id="standard">
-  <Ask id="check" yes="Play it">Is your hand a winner?</Ask>
-  <Ask no="Play your best hand">Any discards left?</Ask>
-  <Ask yes="Keep that draw" yesTo="discard">Does your best draw score 12 or more?</Ask>
-  <Ask yes="Keep 3 of them, as many of one suit as you can" yesTo="discard">Do you hold 3+ cards that are 10 or higher?</Ask>
-  <Do>Keep your 3 highest cards</Do>
-  <Do id="discard" to="check">Discard the rest</Do>
+  <Node id="win" col={1} row={1} shape="diamond">Winning hand?</Node>
+  <Node id="play" col={2} row={1} shape="pill" tone="primary">Play it</Node>
+  <Node id="left" col={1} row={2} shape="diamond">Discards left?</Node>
+  <Node id="best" col={2} row={2} shape="pill" tone="primary">Play your best hand</Node>
+  <Node id="draw" col={1} row={3} shape="diamond">Best draw scores 12+?</Node>
+  <Node id="keepdraw" col={2} row={3}>Keep that draw</Node>
+  <Node id="high" col={1} row={4} shape="diamond">3+ cards 10 or higher?</Node>
+  <Node id="keephigh" col={2} row={4}>Keep 3 of them, as many of one suit as you can</Node>
+  <Node id="low" col={1} row={5}>Keep your 3 highest cards</Node>
+  <Node id="discard" col={1} row={6}>Discard the rest</Node>
+  <Arrow from="win" to="play" label="Yes" />
+  <Arrow from="win" to="left" label="No" />
+  <Arrow from="left" to="best" label="No" />
+  <Arrow from="left" to="draw" label="Yes" />
+  <Arrow from="draw" to="keepdraw" label="Yes" />
+  <Arrow from="draw" to="high" label="No" />
+  <Arrow from="high" to="keephigh" label="Yes" />
+  <Arrow from="high" to="low" label="No" />
+  <Arrow from="low" to="discard" />
+  <Arrow from="keepdraw:right" to="discard:right" />
+  <Arrow from="keephigh:right" to="discard:right" />
+  <Arrow from="discard:left" to="win:left" dashed />
 </Flowchart>
 
 </Tab>
 <Tab value="Abandoned deck">
 
 <Flowchart id="abandoned">
-  <Ask id="check" yes="Play it">Is your hand a winner?</Ask>
-  <Ask no="Play your best hand">Any discards left?</Ask>
-  <Ask yes="Keep that draw" yesTo="discard">Does your best draw score 12 or more?</Ask>
-  <Ask yes="Keep them, with up to 2 kickers that make a 35-chip full house" yesTo="discard">Trips of 5s or higher?</Ask>
-  <Ask yes="Keep the pair and your highest other card" yesTo="discard">A pair of 5s or higher?</Ask>
-  <Do>Keep your 3 highest cards</Do>
-  <Do id="discard" to="check">Discard the rest</Do>
+  <Node id="win" col={1} row={1} shape="diamond">Winning hand?</Node>
+  <Node id="play" col={2} row={1} shape="pill" tone="primary">Play it</Node>
+  <Node id="left" col={1} row={2} shape="diamond">Discards left?</Node>
+  <Node id="best" col={2} row={2} shape="pill" tone="primary">Play your best hand</Node>
+  <Node id="draw" col={1} row={3} shape="diamond">Best draw scores 12+?</Node>
+  <Node id="keepdraw" col={2} row={3}>Keep that draw</Node>
+  <Node id="trips" col={1} row={4} shape="diamond">Trips of 5s or higher?</Node>
+  <Node id="keeptrips" col={2} row={4}>Keep them + up to 2 kickers that make a 35+ full house</Node>
+  <Node id="pair" col={1} row={5} shape="diamond">Pair of 5s or higher?</Node>
+  <Node id="keeppair" col={2} row={5}>Keep it + your highest other card</Node>
+  <Node id="low" col={1} row={6}>Keep your 3 highest cards</Node>
+  <Node id="discard" col={1} row={7}>Discard the rest</Node>
+  <Arrow from="win" to="play" label="Yes" />
+  <Arrow from="win" to="left" label="No" />
+  <Arrow from="left" to="best" label="No" />
+  <Arrow from="left" to="draw" label="Yes" />
+  <Arrow from="draw" to="keepdraw" label="Yes" />
+  <Arrow from="draw" to="trips" label="No" />
+  <Arrow from="trips" to="keeptrips" label="Yes" />
+  <Arrow from="trips" to="pair" label="No" />
+  <Arrow from="pair" to="keeppair" label="Yes" />
+  <Arrow from="pair" to="low" label="No" />
+  <Arrow from="low" to="discard" />
+  <Arrow from="keepdraw:right" to="discard:right" />
+  <Arrow from="keeptrips:right" to="discard:right" />
+  <Arrow from="keeppair:right" to="discard:right" />
+  <Arrow from="discard:left" to="win:left" dashed />
 </Flowchart>
 
 </Tab>
